@@ -6,4 +6,10 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
+    <!-- 原生隐私门闩：无 Flutter splash，浅色底。 -->
+    <style name="PrivacyConsentTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">#FFF7F9FA</item>
+        <item name="android:statusBarColor">#FFF7F9FA</item>
+        <item name="android:navigationBarColor">#FFFFFFFF</item>
+    </style>
 </resources>

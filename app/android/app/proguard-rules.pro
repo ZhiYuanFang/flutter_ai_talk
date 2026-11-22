@@ -12,6 +12,9 @@
 -keep class com.fzy.pangbao.PangbaoWidgetLargeProvider { *; }
 -keep class com.fzy.pangbao.PangbaoWidgetRenderer { *; }
 -keep class com.fzy.pangbao.PangbaoWidgetBitmaps { *; }
+# 原生首启隐私门闩（LAUNCHER）
+-keep class com.fzy.pangbao.PrivacyConsentActivity { *; }
+-keep class com.fzy.pangbao.PrivacyPolicyConsentPrefs { *; }
 # home_widget 交互跳过：BackgroundReceiver / JobIntentService
 -keep class es.antonborri.home_widget.HomeWidgetBackgroundReceiver { *; }
 -keep class es.antonborri.home_widget.HomeWidgetBackgroundService { *; }

@@ -75,6 +75,19 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- 首启隐私门闩：LAUNCHER；同意前不起 FlutterEngine。 -->
+        <activity
+            android:name=".PrivacyConsentActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/PrivacyConsentTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -86,10 +99,6 @@
             <meta-data
                 android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/NormalTheme" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- 华为可见通知 click intent：scheme 与 push_hms.go 的 pangbaopush 一致。 -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -12,4 +12,7 @@
     <!-- 与 Go HMS channelId=push_default 对齐的系统通知渠道文案 -->
     <string name="push_notification_channel_name">胖宝通知</string>
     <string name="push_notification_channel_desc">喂养提醒与重要消息</string>
+    <!-- 原生首启隐私门闩 -->
+    <string name="privacy_consent_decline">不同意并退出</string>
+    <string name="privacy_consent_accept">同意并继续</string>
 </resources>

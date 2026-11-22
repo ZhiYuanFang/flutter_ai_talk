@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart'
 
 /// 本机展示用型号字符串；Web / 失败 / iOS map 未命中返回 null（不 PUT）。
 ///
-/// Android：brand（或 manufacturer）+ model；
-/// iOS：**仅** `utsname.machine` → 营销名（如 `iPhone 12` / `iPad Air 2`）；未命中不报。
+/// Android：brand（或 manufacturer）+ model，再后缀 ` API {sdkInt}`
+///（例 `samsung SM-F7310 API 36`）；**不用** `version.release` / `android{n}`。
+/// iOS：**仅** `utsname.machine` → 营销名（如 `iPhone 12` / `iPad Air 2`）；
+/// 未命中不报；**不**拼系统版本。
 Future<String?> resolveDeviceModelString() async {
   if (kIsWeb) return null;
   try {
@@ -30,13 +32,20 @@ String? _android(AndroidDeviceInfo info) {
       .trim();
   final model = info.model.trim();
   if (brand.isEmpty && model.isEmpty) return null;
-  if (brand.isEmpty) return _sanitize(model);
-  if (model.isEmpty) return _sanitize(brand);
-  // model 已含 brand 时不再重复拼
-  if (model.toLowerCase().contains(brand.toLowerCase())) {
-    return _sanitize(model);
+  // API level 后缀：字面量 API + 空格 + sdkInt（非 release / 非 android{n}）。
+  final apiSuffix = 'API ${info.version.sdkInt}';
+  late final String base;
+  if (brand.isEmpty) {
+    base = model;
+  } else if (model.isEmpty) {
+    base = brand;
+  } else if (model.toLowerCase().contains(brand.toLowerCase())) {
+    // model 已含 brand 时不再重复拼
+    base = model;
+  } else {
+    base = '$brand $model';
   }
-  return _sanitize('$brand $model');
+  return _sanitize('$base $apiSuffix');
 }
 
 String? _ios(IosDeviceInfo info) {

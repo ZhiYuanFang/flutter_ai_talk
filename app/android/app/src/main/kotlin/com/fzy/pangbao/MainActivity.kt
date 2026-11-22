@@ -22,6 +22,19 @@ class MainActivity : FlutterActivity() {
     private var pushClickChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 推送 / 深链直达 Main 时：未同意则转门闩，且不得起 FlutterEngine。
+        if (!PrivacyPolicyConsentPrefs.isAccepted(this)) {
+            startActivity(
+                Intent(this, PrivacyConsentActivity::class.java).apply {
+                    data = intent?.data
+                    action = intent?.action
+                    intent?.extras?.let { putExtras(it) }
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                },
+            )
+            finish()
+            return
+        }
         val splash = installSplashScreen()
         splash.setKeepOnScreenCondition { KeepNativeSplash.visible }
         // 冷启动点击可能早于 Dart 监听；先记下 bizType。
