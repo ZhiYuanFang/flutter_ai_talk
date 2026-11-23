@@ -32,6 +32,9 @@ class SessionController extends ChangeNotifier {
   Future<bool>? _refreshInFlight;
   _RefreshOutcome? _lastRefreshOutcome;
 
+  /// 运行中会话过期后需强制进登录页的一次性意图（冷启动 / 手动退出不得置位）。
+  bool _pendingForceLoginAfterExpiry = false;
+
   /// 兼容旧命名：等同 access token。
   String? get token => _accessToken;
   String? get accessToken => _accessToken;
@@ -42,10 +45,28 @@ class SessionController extends ChangeNotifier {
   /// 静默 refresh 单飞进行中（供 WS 横幅等 UI 抑制误报断连）。
   bool get isRefreshInFlight => _refreshInFlight != null;
 
+  /// 是否有待消费的「过期强制登录」意图。
+  bool get pendingForceLoginAfterExpiry => _pendingForceLoginAfterExpiry;
+
   /// refresh 失败后是否应硬登出：access 仍须续期且上次为 refresh 明确无效。
   bool get shouldHardSignOutAfterRefreshFailure {
     if (!accessTokenShouldRefresh(_accessToken)) return false;
     return _lastRefreshOutcome == _RefreshOutcome.invalidRefresh;
+  }
+
+  /// 运行中硬登出后置位；[signOut] / 冷启动不会自动置位。
+  void markForceLoginAfterExpiry() {
+    if (_pendingForceLoginAfterExpiry) return;
+    _pendingForceLoginAfterExpiry = true;
+    notifyListeners();
+  }
+
+  /// 消费并清除意图；返回是否曾置位。
+  bool consumeForceLoginAfterExpiry() {
+    if (!_pendingForceLoginAfterExpiry) return false;
+    _pendingForceLoginAfterExpiry = false;
+    notifyListeners();
+    return true;
   }
 
   Future<void> restore() async {
@@ -61,6 +82,7 @@ class SessionController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _accessToken = accessToken;
     _refreshToken = refreshToken;
+    _lastRefreshOutcome = _RefreshOutcome.success;
     await prefs.setString(_kAccessKey, accessToken);
     await prefs.setString(_kRefreshKey, refreshToken);
     await prefs.remove(_kLegacyTokenKey);
@@ -111,8 +133,14 @@ class SessionController extends ChangeNotifier {
     final inFlight = _refreshInFlight;
     if (inFlight != null) return inFlight;
 
-    final future = _performSilentRefresh().then((outcome) {
+    // 硬失败须在 inFlight 清掉之前 signOut，否则 isRefreshInFlight 监听会先 reconnect。
+    final future = _performSilentRefresh().then((outcome) async {
       _lastRefreshOutcome = outcome;
+      if (outcome == _RefreshOutcome.invalidRefresh &&
+          isLoggedIn &&
+          accessTokenShouldRefresh(_accessToken)) {
+        await signOut();
+      }
       return outcome == _RefreshOutcome.success;
     });
     _refreshInFlight = future;

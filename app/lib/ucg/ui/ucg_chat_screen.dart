@@ -416,6 +416,8 @@ class _UcgChatScreenState extends ConsumerState<UcgChatScreen> {
             imageKey: imageKey,
             videoKey: videoKey,
           );
+      if (!mounted) return;
+      _markMessageByClientId(msgId, UcgChatMessageStatus.delivered);
     } catch (_) {
       if (!mounted) return;
       if (clientMsgId != null) {

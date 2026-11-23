@@ -7,7 +7,7 @@ import '../ucg/providers/ucg_providers.dart';
 import 'gateway_bootstrap_gate.dart';
 import 'history_ws_silent_heal.dart';
 
-/// 主壳（[UcgHomeShell]）是否挂载；仅挂载时允许 history/UCG WS desired 与 token 轮换 reconnect。
+/// 主壳（[UcgHomeShell]）是否挂载；仅挂载时允许历史 SSE desired 与 token 轮换重订。
 ///
 /// 语义是「胖宝主壳会话」，不是喂养页 `HomeScreen` widget。
 class PangbaoHomeTransportGate {
@@ -22,7 +22,7 @@ class PangbaoHomeTransportGate {
   }
 }
 
-/// 释放主壳占用的 pangbao 同 host 连接：历史 WS、UCG chat WS、Voice ASR、logo 下载。
+/// 释放主壳占用的 pangbao 同 host 连接：历史 SSE、Voice ASR、logo 下载、UCG 会话标记。
 ///
 /// 登出、切账号、离开主壳时调用；不销毁 Riverpod provider 实例。
 /// [ref] 接受 Riverpod [Ref] 或 [WidgetRef]。
@@ -36,11 +36,11 @@ Future<void> releasePangbaoHomeTransports(dynamic ref) async {
   }
   await deactivateUcgHomeSession(ref);
   GatewayBootstrapGate.reset();
-  // 清历史 WS 静默自愈预算，避免跨登录会话残留
+  // 清历史 SSE 静默自愈预算，避免跨登录会话残留
   HistoryWsSilentHeal.reset();
 }
 
-/// gate 完成后串行激活 UCG（unread → WS → push）；须主壳仍挂载。
+/// gate 完成后串行激活 UCG（unread HTTP）；须主壳仍挂载。
 Future<void> mountUcgHomeTransportsIfEligible(dynamic ref) async {
   await activateUcgHomeSession(ref);
 }

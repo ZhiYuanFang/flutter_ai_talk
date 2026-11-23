@@ -2,14 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../api/ai_quota_codes.dart';
-import '../../config/env.dart';
-import '../../network/resilient_websocket_client.dart';
-import '../../network/ws_auth_error_handler.dart';
-import '../../network/ws_connection_config.dart';
 import '../../network/ws_connection_phase.dart';
-import '../../providers/ai_quota_dialog_bus.dart';
-import '../../session/token_expiry.dart';
 import 'ucg_api_client.dart';
 import 'ucg_force_models.dart';
 import 'ucg_models.dart';
@@ -19,7 +12,7 @@ import 'ucg_presign.dart';
 typedef UcgUserIdGetter = String? Function();
 typedef UcgWsErrorToast = void Function(String message);
 
-/// UCG HTTP + 聊天 WebSocket（经 gateway `/ucg/app/ws/chat`）。
+/// UCG HTTP（聊天 WebSocket 已拆除；私信走 HTTP）。
 class UcgRepository {
   UcgRepository({
     required UcgApiClient api,
@@ -30,77 +23,44 @@ class UcgRepository {
     required Future<String?> Function() prepareAccessToken,
     UcgWsErrorToast? onWsErrorToast,
   })  : _api = api,
-        _ref = ref,
         _userIdGetter = userIdGetter,
-        _accessTokenGetter = accessTokenGetter,
-        _isLoggedInGetter = isLoggedInGetter,
-        _prepareAccessToken = prepareAccessToken,
-        _onWsErrorToast = onWsErrorToast {
-    _wsClient = ResilientWebSocketClient(
-      WsConnectionConfig(
-        url: AppEnv.wsUcgChatUrlEffective,
-        channelLabel: 'ucg-chat',
-        shouldConnect: () async {
-          if (AppEnv.wsUcgChatUrlEffective.isEmpty) return false;
-          if (!_isLoggedInGetter()) return false;
-          final token = _accessTokenGetter();
-          if (token == null || token.isEmpty) return false;
-          return isUcgWxAccountBound(readJwtWxId(token));
-        },
-        prepareToken: () async {
-          final token = await _prepareAccessToken();
-          if (token == null || token.isEmpty) return null;
-          return WsConnectContext(accessToken: token);
-        },
-        buildAuthFrame: (ctx) => {'type': 'auth', 'token': ctx.accessToken},
-        onApplicationFrame: _onChatApplicationFrame,
-        onErrorFrame: _onChatWsError,
-      ),
-    );
-    _wsClient.readyStream.listen((ready) {
-      _wsConnected = ready;
-      if (!_wsReadyController.isClosed) _wsReadyController.add(ready);
-    });
-  }
+        _isLoggedInGetter = isLoggedInGetter;
 
   final UcgApiClient _api;
-  final Ref _ref;
   final UcgUserIdGetter _userIdGetter;
-  final String? Function() _accessTokenGetter;
   final bool Function() _isLoggedInGetter;
-  final Future<String?> Function() _prepareAccessToken;
-  final UcgWsErrorToast? _onWsErrorToast;
 
   bool get _withAuthForPublicRead => _isLoggedInGetter();
 
-  late final ResilientWebSocketClient _wsClient;
-  var _wsConnected = false;
   final _messageController = StreamController<UcgChatMessage>.broadcast();
   final _wsReadyController = StreamController<bool>.broadcast();
   final _notificationController = StreamController<void>.broadcast();
   final _messageAckController = StreamController<String>.broadcast();
   final _auditFailedController = StreamController<String>.broadcast();
 
+  /// 兼容旧订阅面；WS 拆除后不再产出实时帧。
   Stream<UcgChatMessage> get incomingMessages => _messageController.stream;
   Stream<bool> get wsReadyStream => _wsReadyController.stream;
   Stream<void> get notificationEvents => _notificationController.stream;
   Stream<String> get messageAckClientIds => _messageAckController.stream;
   Stream<String> get auditFailedClientIds => _auditFailedController.stream;
-  /// chat WS 阶段流（消息 Tab 连接态横条订阅）。
-  Stream<WsConnectionPhase> get chatWsPhaseStream => _wsClient.phaseStream;
-  bool get isWsConnected => _wsConnected;
-  WsConnectionPhase get chatWsPhase => _wsClient.phase;
-  /// 当前是否仍希望保持连接（desired；供横条区分「连接中」与静默断开）。
-  bool get isChatWsConnectionDesired => _wsClient.connectionDesired;
+  Stream<WsConnectionPhase> get chatWsPhaseStream => const Stream.empty();
+  bool get isWsConnected => false;
+  WsConnectionPhase get chatWsPhase => WsConnectionPhase.disconnected;
+  bool get isChatWsConnectionDesired => false;
 
   Future<({bool ready, WsConnectionPhase phase, int elapsedMs, String detail})>
       waitForChatWebSocketReady({
     Duration timeout = const Duration(seconds: 15),
-  }) =>
-      _wsClient.waitForReadyOrTerminal(timeout: timeout);
+  }) async =>
+          (
+            ready: false,
+            phase: WsConnectionPhase.disconnected,
+            elapsedMs: 0,
+            detail: 'ucg-chat-ws-retired',
+          );
 
   void dispose() {
-    _wsClient.dispose();
     _messageController.close();
     _wsReadyController.close();
     _notificationController.close();
@@ -108,89 +68,13 @@ class UcgRepository {
     _auditFailedController.close();
   }
 
-  void setWsConnectionDesired(bool desired) => _wsClient.setConnectionDesired(desired);
+  void setWsConnectionDesired(bool desired) {}
 
-  Future<void> reconnectChatWebSocket({bool resetStrike = false}) async {
-    _wsClient.setConnectionDesired(true);
-    await _wsClient.reconnect(resetStrike: resetStrike);
-  }
+  Future<void> reconnectChatWebSocket({bool resetStrike = false}) async {}
 
-  void onAppLifecycleResumed() => _wsClient.onAppLifecycleResumed();
+  void onAppLifecycleResumed() {}
 
-  Future<bool> _onChatWsError(Map<String, dynamic> decoded) async {
-    final code = parseWsErrorBusinessCode(decoded);
-    if (code != null && isAiQuotaBusinessCode(code)) {
-      final result = await handleWsAuthOrQuotaError(
-        _ref,
-        decoded,
-        onQuotaDialog: (c) => _ref.requestAiQuotaDialog(c),
-      );
-      if (result.requestLoginDialog) {
-        _ref.requestAiQuotaDialog(kAiCodeNotLoggedIn);
-      }
-      return result.scheduleReconnect;
-    }
-    final message = decoded['message']?.toString().trim() ?? '';
-    _onWsErrorToast?.call(message.isNotEmpty ? message : '操作失败');
-    // 业务 error（如发送失败）不断连、不重连；已连接时 ResilientWebSocketClient 会保持通道。
-    return false;
-  }
-
-  Future<void> connectChatWs() async {
-    _wsClient.setConnectionDesired(true);
-  }
-
-  void _onChatApplicationFrame(Map<String, dynamic> decoded) {
-    final type = (decoded['type'] as String? ?? '').toLowerCase();
-    if (type == 'message_ack') {
-      final clientMsgId = decoded['clientMsgId']?.toString() ?? '';
-      if (clientMsgId.isNotEmpty && !_messageAckController.isClosed) {
-        _messageAckController.add(clientMsgId);
-      }
-      return;
-    }
-    if (type == 'audit_failed') {
-      final clientMsgId = decoded['clientMsgId']?.toString() ?? '';
-      if (clientMsgId.isNotEmpty && !_auditFailedController.isClosed) {
-        _auditFailedController.add(clientMsgId);
-      }
-      return;
-    }
-    if (type == 'message_delivered') {
-      final payload = decoded['message'];
-      if (payload is Map<String, dynamic>) {
-        final convId =
-            decoded['conversationId']?.toString() ?? payload['conversationId']?.toString();
-        final msg = UcgChatMessage.fromJson(
-          {
-            ...payload,
-            if (convId != null && convId.isNotEmpty) 'conversationId': convId,
-          },
-          currentUserId: _userIdGetter(),
-        );
-        if (!_messageController.isClosed) _messageController.add(msg);
-      }
-      return;
-    }
-    if (type == 'message' || type == 'chat_message') {
-      final payload = decoded['data'] ?? decoded['message'] ?? decoded;
-      if (payload is Map<String, dynamic>) {
-        final msg = UcgChatMessage.fromJson(payload, currentUserId: _userIdGetter());
-        if (!_messageController.isClosed) _messageController.add(msg);
-      }
-      return;
-    }
-    if (type == 'comment_notification') {
-      if (!_notificationController.isClosed) _notificationController.add(null);
-    }
-  }
-
-  Future<void> sendChatWs(Map<String, dynamic> payload) async {
-    if (!_wsClient.isReady) {
-      _wsClient.setConnectionDesired(true);
-    }
-    _wsClient.sendJson(payload);
-  }
+  Future<void> connectChatWs() async {}
 
   Future<UcgProfile?> fetchMyProfile() async {
     final data = await _api.get('/profile/me');
@@ -799,14 +683,11 @@ class UcgRepository {
     String? imageKey,
     String? videoKey,
   }) async {
-    final convId = int.tryParse(conversationId) ?? conversationId;
-    await sendChatWs({
-      'type': 'message',
-      'conversationId': convId,
+    await _api.post('/conversations/$conversationId/messages', {
+      'clientMsgId': clientMsgId,
       'content': text,
       if (imageKey != null && imageKey.isNotEmpty) 'imageKey': imageKey,
       if (videoKey != null && videoKey.isNotEmpty) 'videoKey': videoKey,
-      'clientMsgId': clientMsgId,
     });
   }
 

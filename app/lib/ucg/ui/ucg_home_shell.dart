@@ -30,6 +30,7 @@ import '../../providers/device_model_report_provider.dart';
 import '../../providers/device_no_notifier.dart';
 import '../../providers/session_provider.dart';
 import '../../providers/toast_bus.dart';
+import '../../session/session_expiry_force_login.dart';
 import '../../providers/landscape_voice_provider.dart';
 import '../../ui/history_event_fly_overlay.dart';
 import '../../ui/home_screen.dart';
@@ -193,7 +194,17 @@ class _UcgHomeShellState extends ConsumerState<UcgHomeShell>
     if (!mounted || !ref.read(sessionProvider).isLoggedIn) return;
     if (!GatewayBootstrapGate.isLoggedInComplete) return;
     await ref.read(sessionProvider).ensureFreshSession();
-    if (!mounted || !ref.read(sessionProvider).isLoggedIn) return;
+    if (!mounted) return;
+    final sessionAfter = ref.read(sessionProvider);
+    if (!sessionAfter.isLoggedIn) {
+      if (sessionAfter.shouldHardSignOutAfterRefreshFailure) {
+        await applyRuntimeSessionExpiryForceLoginFromWidgetRef(
+          ref,
+          signOutIfNeeded: true,
+        );
+      }
+      return;
+    }
 
     // UCG 聊天 WS resume（不依赖喂养页 mount）
     ref.read(ucgRepositoryProvider).onAppLifecycleResumed();

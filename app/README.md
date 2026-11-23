@@ -109,17 +109,15 @@ adb logcat -s flutter | Select-String '\[ApiHttp\]|\[UcgFeed\]|\[UcgLocation\]'
 - **iOS**：源码位于 `ios/PangbaoWidget/`；`home_widget` **≥0.9**（SPM）；主 App 与 Extension **默认最低 iOS 17**；Flutter 版本见仓库根 `.fvmrc`；GitHub Actions 自动添加 Extension 并 SPM 链接 `FlutterGeneratedPluginSwiftPackage`（`import home_widget`），双描述文件签名（无 Mac 见 `ios/PangbaoWidget/README.md` 与 `docs/github-ios-ipa.md`）。
 - **隐私**：widget 仅展示本机已缓存的喂养事件与宝宝昵称/月龄，不含 token。
 
-### WebSocket 架构
+### 实时传输架构
 
-三鉴权通道共用 `ResilientWebSocketClient`（指数退避、auth 超时、ping/pong、gaveUp、lifecycle resume）：
+| 通道 | 实现 | 鉴权 |
+|------|------|------|
+| 喂养历史 | `HistorySseClient` → `GET /device/app/sse/history` | `Authorization: Bearer` + query `deviceNo` |
+| 语音 ASR | `VoiceAsrWsClient` → `/voice/asr/ws` | 无 JWT；`start` 带 `deviceNo` |
+| 语音对话 | `VoiceChatWsClient` → `/voice/chat/ws` | 无 JWT；与 ASR 同类例外 |
 
-| 通道 | 实现 | auth 帧 | prepareToken |
-|------|------|---------|--------------|
-| 喂养历史 | `RemoteFeedRepository` | `{type, accessToken, deviceNo}` | `prepareDeviceWsConnectContext` |
-| UCG 聊天 | `UcgRepository` | `{type: auth, token}` | `ensureFreshSession`（无 deviceNo） |
-| 胖宝诊疗 | `ClinicWsClient` | `{type, accessToken, deviceNo}` | `prepareDeviceWsConnectContext` |
-
-**例外**：语音 ASR（`/voice/asr/ws`）与硬件同源对话（`/voice/chat/ws`）无 access 鉴权，分别使用独立 `VoiceAsrWsClient` / `VoiceChatWsClient`（`start` 携带 `deviceNo`，不上送 JWT `auth` 首帧）。
+历史已硬切 SSE（不再 Upgrade `/device/app/ws/history`）。UCG 聊天 WebSocket 与 clinic WS 已拆除；私信走 HTTP。
 
 **`/voice/chat/ws` 轮次契约（双层）**：
 
@@ -289,7 +287,7 @@ flutter build web --release
 ```bash
 flutter build web --release ^
   --dart-define=API_BASE_URL=https://你的网关域名 ^
-  --dart-define=WS_HISTORY_URL=wss://你的网关域名/device/app/ws/history
+  --dart-define=HISTORY_SSE_URL=https://你的网关域名/device/app/sse/history
 ```
 
 （**CMD** 用 `^` 续行；**PowerShell** 用反引号 `` ` `` 续行，或整段写成一行。）
@@ -348,7 +346,7 @@ server {
 
 重载 Nginx：`sudo nginx -t && sudo systemctl reload nginx`。
 
-- **HTTPS**：在服务器上用 **Let’s Encrypt（certbot）** 等为 `server_name` 申请证书，或云厂商「SSL 证书」绑定到负载均衡；生产环境建议 **全站 HTTPS**，且 **`API_BASE_URL` / `WS_HISTORY_URL` 使用 https/wss**，避免浏览器 **mixed content** 拦截 HTTP 接口。
+- **HTTPS**：在服务器上用 **Let’s Encrypt（certbot）** 等为 `server_name` 申请证书，或云厂商「SSL 证书」绑定到负载均衡；生产环境建议 **全站 HTTPS**，且 **`API_BASE_URL` / `HISTORY_SSE_URL` 使用 https**，避免浏览器 **mixed content** 拦截 HTTP 接口。
 
 #### 3. 与后端联调注意
 
@@ -383,7 +381,7 @@ cd /www/wwwroot/flutter/flutter_ai_talk/app/
 docker compose --env-file .env.example -f docker-compose.yml up -d --build
 ```
 
-上线时把 **`--env-file .env.example`** 换成 **`--env-file .env`**，并在 `.env` 中填写真实 **`API_BASE_URL`** / **`WS_HISTORY_URL`** 等。
+上线时把 **`--env-file .env.example`** 换成 **`--env-file .env`**，并在 `.env` 中填写真实 **`API_BASE_URL`** / **`HISTORY_SSE_URL`** 等。
 
 **`--env-file` 的作用**：只负责把文件里的变量代入 `docker-compose.yml` 里的 **`${…}`**（含 `build.args`），从而在 **构建镜像** 时传给 Dockerfile；**不会**默认写进运行中容器进程（静态 Web 的网关地址已在编译时打进前端）。改环境后需带 **`--build`** 才会重新构建。
 
@@ -409,7 +407,7 @@ docker compose --env-file app/.env.example -f app/docker-compose.yml up -d --bui
 cd app
 docker build -t pangbao-web \
   --build-arg API_BASE_URL=https://你的网关域名 \
-  --build-arg WS_HISTORY_URL=wss://你的网关域名/device/app/ws/history \
+  --build-arg HISTORY_SSE_URL=https://你的网关域名/device/app/sse/history \
   .
 docker run -d --name pangbao-web -p 8080:80 --restart unless-stopped pangbao-web
 ```
@@ -467,7 +465,8 @@ flutter run -d chrome --dart-define=MOCK_NEWER_VERSION=true --web-browser-flag "
 | `WECHAT_UNIVERSAL_LINK` | iOS Universal Links 前缀（须与开放平台、`pubspec.yaml` → `fluwx.ios.universal_link` 一致） |
 | `WECHAT_WEB_APP_ID` | **网站应用** AppId；留空则网页授权使用 `WECHAT_APP_ID` |
 | `WECHAT_OAUTH_REDIRECT_URI` | 网页授权回调完整 URL，须登记为 `…/auth/wechat/callback`（与路由一致） |
-| `WS_HISTORY_URL` | 历史 WebSocket **完整 URL**；**留空**时根据 `API_BASE_URL` 自动推导 `ws(s)://…/device/app/ws/history` |
+| `HISTORY_SSE_URL` | 历史 SSE **完整 URL**；**留空**时根据 `API_BASE_URL` 自动推导 `http(s)://…/device/app/sse/history` |
+| `WS_HISTORY_URL` | （兼容旧文档）历史 WebSocket URL；硬切后默认建连**勿用** |
 | `WS_VOICE_CHAT_URL` | 硬件同源对话 `/voice/chat/ws` **完整 URL**；**留空**时由 `API_BASE_URL` 推导；无 JWT，与 ASR 同类例外 |
 | `REFRESH_TOKEN_PATH` | 静默刷新 access token 的 POST path（相对 [apiBaseUrl]）；请求体字段 **`refreshToken`**；设为空字符串可关闭 |
 | `IOS_APP_STORE_ID` | App Store 数字 ID（占位） |
@@ -572,7 +571,7 @@ flutter run -d chrome --dart-define=WECHAT_APP_ID=wx你的AppId --dart-define=WE
 ```bash
 cd app
 flutter run -d chrome --dart-define=WX_LOGIN_CODE=你的微信code
-flutter run -d chrome --dart-define=WX_LOGIN_CODE=xxx --dart-define=WS_HISTORY_URL=wss://pangbao.cuplay.top/device/app/ws/history
+flutter run -d chrome --dart-define=WX_LOGIN_CODE=xxx --dart-define=HISTORY_SSE_URL=https://pangbao.cuplay.top/device/app/sse/history
 ```
 
 - 未登录也可进主页；历史为空会出现 **「请绑定宝宝信息」** 条，点击未登录去登录、已登录去 **`/settings/bind-baby`**。
@@ -582,10 +581,10 @@ flutter run -d chrome --dart-define=WX_LOGIN_CODE=xxx --dart-define=WS_HISTORY_U
   - 匿名：`POST /device/app/api/username_login`、`POST /device/app/api/user/username/register`、`POST /device/app/api/user/username/login`（仅业务校验，不写 token）。
   - Bearer：`POST /device/app/api/user/username/bindwx`、`POST /device/app/api/user/username/bind_device`、`POST /device/app/api/user/username/change_password`、`POST /device/app/api/user/wx/create_username`。
   - 推荐回归：账号主登录 → token 刷新 → 查询画像；设置页账号管理中改密/绑定微信/绑定设备/微信补齐账号。
-- **主页聊天与历史 WebSocket**：
+- **主页聊天与历史 SSE**：
   - 进入首页仍会 **`GET /device/history/api/list`** 拉一次初始列表。
-  - 须配置 **`WS_HISTORY_URL`**（或通过 `API_BASE_URL` 自动推导 ws 地址）。历史 WebSocket 建连并收到服务端 **`auth_ok`** 之前，客户端 **不会** 调用 `POST /device/history/api/chat`；未就绪时会有 Toast，可在首页 AppBar 使用 **云形图标「重连历史」** 手动重连。
-  - `chat` 成功后 **不再** 自动请求 list；列表增量依赖服务端经 WebSocket 推送的 `create`/`update`/`delete` 等事件（需网关保证 `chat` 完成后有对应推送）。
+  - 须配置 **`HISTORY_SSE_URL`**（或通过 `API_BASE_URL` 自动推导 SSE 地址）。历史 SSE 订阅就绪之前，客户端 **不会** 调用流式 chat；未就绪时会有 Toast，可在首页 AppBar 使用 **云形图标「重连历史」** 手动重订。
+  - `chat` 成功后 **不再** 自动请求 list；列表增量依赖服务端经 SSE `event: history` 推送的 `create`/`update`/`delete`（需网关保证 `chat` 完成后有对应推送）。
 
 ### 真机 / 浏览器冒烟（需本地执行）
 

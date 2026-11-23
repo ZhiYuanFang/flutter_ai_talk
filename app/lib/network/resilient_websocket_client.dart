@@ -216,15 +216,17 @@ class ResilientWebSocketClient {
     final canConnect = await _config.shouldConnect();
     if (!canConnect) {
       _log('skip connect: shouldConnect false');
-      if (_mayAutoReconnect()) {
-        _schedulePreconditionRetry('shouldConnect');
-      }
+      // 登出 / 门闸关闭：不要 precondition 空转（否则会刷 attempt=1/12）。
       return;
     }
 
     final ctx = await _config.prepareToken();
     if (ctx == null || (ctx.accessToken == null || ctx.accessToken!.isEmpty)) {
       _log('skip connect: token unavailable');
+      // prepare 期间可能已硬登出：shouldConnect 变 false 时不得空转重试。
+      if (!_connectionDesired) return;
+      final stillEligible = await _config.shouldConnect();
+      if (!stillEligible) return;
       if (_mayAutoReconnect()) {
         _schedulePreconditionRetry('token');
       }

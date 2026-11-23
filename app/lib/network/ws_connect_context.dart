@@ -1,17 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../providers/device_no_notifier.dart';
 import '../providers/home_history_notifier.dart';
 import '../providers/session_provider.dart';
-import '../providers/sign_in_channel_provider.dart';
 import '../providers/toast_bus.dart';
 import '../session/session_controller.dart';
 import '../session/session_device_token_sync.dart';
+import '../session/session_expiry_force_login.dart';
 import 'ws_connection_config.dart';
 
 /// 设备维度鉴权 WS 建连前：刷新 session、对齐 JWT `device_no`。
 ///
-/// 经 [ensureFreshSession] 等待 refresh 单飞；hard sign-out 才可选 toast。
+/// 经 [ensureFreshSession] 等待 refresh 单飞；hard sign-out 置位强制登录并可选 toast。
 Future<WsConnectContext?> prepareDeviceWsConnectContext(
   Ref ref, {
   required String? deviceNo,
@@ -23,10 +22,12 @@ Future<WsConnectContext?> prepareDeviceWsConnectContext(
     readSession: () => ref.read(sessionProvider),
     syncDeviceNo: (dn) => ensureAccessTokenHasDeviceNo(ref, localDeviceNo: dn),
     showError: ref.showApiToastError,
-    clearLocalOnHardFailure: () async {
-      await ref.read(deviceNoNotifierProvider.notifier).clearLocal();
-      await ref.read(signInChannelProvider.notifier).clear();
-    },
+    onHardFailure: ({required bool toast}) => applyRuntimeSessionExpiryForceLoginFromRef(
+      ref,
+      toast: toast,
+      // ensureFreshSession 硬失败时可能已 signOut。
+      signOutIfNeeded: true,
+    ),
     deviceNo: deviceNo,
     toastOnHardFailure: toastOnHardFailure,
     toastOnDeviceSyncFailure: toastOnDeviceSyncFailure,
@@ -45,10 +46,11 @@ Future<WsConnectContext?> prepareDeviceWsConnectContextFromWidget(
     readSession: () => ref.read(sessionProvider),
     syncDeviceNo: (dn) => ensureAccessTokenHasDeviceNoFromWidget(ref, localDeviceNo: dn),
     showError: ref.showApiToastError,
-    clearLocalOnHardFailure: () async {
-      await ref.read(deviceNoNotifierProvider.notifier).clearLocal();
-      await ref.read(signInChannelProvider.notifier).clear();
-    },
+    onHardFailure: ({required bool toast}) => applyRuntimeSessionExpiryForceLoginFromWidgetRef(
+      ref,
+      toast: toast,
+      signOutIfNeeded: true,
+    ),
     deviceNo: deviceNo,
     toastOnHardFailure: toastOnHardFailure,
     toastOnDeviceSyncFailure: toastOnDeviceSyncFailure,
@@ -60,7 +62,7 @@ Future<WsConnectContext?> _prepareDeviceWsConnectContext({
   required SessionController Function() readSession,
   required Future<bool> Function(String? deviceNo) syncDeviceNo,
   required void Function(String message) showError,
-  required Future<void> Function() clearLocalOnHardFailure,
+  required Future<void> Function({required bool toast}) onHardFailure,
   required String? deviceNo,
   bool toastOnHardFailure = true,
   bool toastOnDeviceSyncFailure = true,
@@ -74,10 +76,7 @@ Future<WsConnectContext?> _prepareDeviceWsConnectContext({
     if (readSession().shouldHardSignOutAfterRefreshFailure) {
       final shouldToast = toastOnHardFailure &&
           (shouldToastHardFailure?.call() ?? true);
-      if (shouldToast) {
-        await clearLocalOnHardFailure();
-        showError('登录已过期，请重新登录');
-      }
+      await onHardFailure(toast: shouldToast);
     }
     return null;
   }

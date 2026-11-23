@@ -39,7 +39,7 @@ RUN git clone --depth 1 --branch "${FLUTTER_BRANCH}" "${FLUTTER_GIT_URL}" "${FLU
 WORKDIR /app
 
 ARG API_BASE_URL=
-ARG WS_HISTORY_URL=
+ARG HISTORY_SSE_URL=
 ARG BASE_HREF=/
 
 COPY pubspec.yaml pubspec.lock ./
@@ -49,7 +49,7 @@ COPY . .
 
 RUN flutter build web --release \
   ${API_BASE_URL:+--dart-define=API_BASE_URL=${API_BASE_URL}} \
-  ${WS_HISTORY_URL:+--dart-define=WS_HISTORY_URL=${WS_HISTORY_URL}} \
+  ${HISTORY_SSE_URL:+--dart-define=HISTORY_SSE_URL=${HISTORY_SSE_URL}} \
   --base-href="${BASE_HREF}"
 
 FROM nginx:alpine

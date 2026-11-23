@@ -214,6 +214,22 @@ class _PangbaoAppState extends ConsumerState<PangbaoApp> with WidgetsBindingObse
         }
       },
     );
+    // 运行中会话过期：一次性意图 → `/login`（冷启动 / 手动退出不置位）。
+    ref.listen<bool>(
+      sessionProvider.select((s) => s.pendingForceLoginAfterExpiry),
+      (previous, pending) {
+        if (pending != true) return;
+        final session = ref.read(sessionProvider);
+        if (!session.consumeForceLoginAfterExpiry()) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final router = ref.read(goRouterProvider);
+          final loc = router.state.matchedLocation;
+          if (loc == '/login' || loc.startsWith('/login?')) return;
+          router.go('/login');
+        });
+      },
+    );
     ref.listen(pushClickInboxProvider, (previous, next) {
       _openHomeForPushClick();
     });

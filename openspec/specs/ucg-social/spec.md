@@ -5190,3 +5190,19 @@ When JWT `sub` is `"0"` or empty while `isLoggedIn` may still be true (device-on
 ---
 ---
 ---
+
+### Requirement: UCG chat WebSocket client MUST be removed
+
+The App client MUST NOT connect to `/ucg/app/ws/chat` (or equivalent UCG chat WebSocket). Realtime inbound chat via WebSocket MUST be disabled. UCG private-message **HTTP** APIs (conversations list, create, history, send, read/pin/delete) MAY remain callable. 客户端 MUST NOT 连接 UCG 聊天 WebSocket；实时 WS 收信 MUST 停用；私信 HTTP MAY 保留。
+
+#### Scenario: 主壳激活不再拉起 UCG chat WS
+
+- **WHEN** 用户进入主壳且 UCG 会话逻辑运行
+- **THEN** 客户端 MUST NOT 将 UCG chat WebSocket `connectionDesired` 设为 true
+- **AND** MUST NOT 对 `/ucg/app/ws/chat` 发起 Upgrade
+
+#### Scenario: 私信 HTTP 仍可调用
+
+- **WHEN** 已登录用户打开会话列表并请求会话分页
+- **THEN** 客户端 MAY 继续调用既有 conversations HTTP API
+- **AND** MUST NOT 依赖聊天 WS 才能完成该 HTTP 列表请求

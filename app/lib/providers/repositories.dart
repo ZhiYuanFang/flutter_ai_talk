@@ -32,18 +32,18 @@ final feedRepositoryProvider = Provider<FeedRepository>((ref) {
   final remote = RemoteFeedRepository(
     api: api,
     deviceNoGetter: () => ref.read(deviceNoNotifierProvider).asData?.value,
-    wsUrl: AppEnv.wsHistoryUrlEffective,
+    historySseUrl: AppEnv.historySseUrlEffective,
     ref: ref,
   );
   ref.onDispose(remote.dispose);
 
-  void tryReconnectHistoryWs({bool resetStrike = false}) {
+  void tryReconnectHistorySse({bool resetStrike = false}) {
     if (AppEnv.disablePangbaoWebSocketSpike) return;
     // 门闸：主壳 UcgHomeShell 已挂载（非喂养页）
     if (!PangbaoHomeTransportGate.isHomeMounted) return;
     if (!GatewayBootstrapGate.isLoggedInComplete) return;
-    if (AppEnv.wsHistoryUrlEffective.isEmpty) return;
-    // reconnect 先断开旧连接，再在 token / deviceNo 就绪时建链；登出或解绑时也会关掉 WS。
+    if (AppEnv.historySseUrlEffective.isEmpty) return;
+    // reconnect 先取消旧订阅，再在 token / deviceNo 就绪时重订；登出或解绑时也会关掉 SSE。
     unawaited(remote.reconnectHistoryWebSocket(resetStrike: resetStrike));
   }
 
@@ -61,26 +61,26 @@ final feedRepositoryProvider = Provider<FeedRepository>((ref) {
       if (!SessionController.isAccessTokenRotation(prev, next)) return;
       if (!ref.read(sessionProvider).isLoggedIn) return;
       final gaveUp = remote.historyWsPhase == HistoryWsPhase.gaveUp;
-      tryReconnectHistoryWs(resetStrike: gaveUp);
+      tryReconnectHistorySse(resetStrike: gaveUp);
     },
   );
   bindAuthenticatedWsSession(
     ref,
     watchDeviceNo: true,
     reconnect: ({bool resetStrike = false}) async {
-      tryReconnectHistoryWs(resetStrike: resetStrike);
+      tryReconnectHistorySse(resetStrike: resetStrike);
     },
     shouldReconnect: () {
       if (!ref.read(sessionProvider).isLoggedIn) return false;
       if (!PangbaoHomeTransportGate.isHomeMounted) return false;
       if (!GatewayBootstrapGate.isLoggedInComplete) return false;
-      if (AppEnv.wsHistoryUrlEffective.isEmpty) return false;
+      if (AppEnv.historySseUrlEffective.isEmpty) return false;
       final dn = ref.read(deviceNoNotifierProvider).asData?.value;
       return dn != null && dn.isNotEmpty;
     },
   );
 
-  // 建连由主壳 watchLatest() 订阅后 ensure，避免 provider 创建时抢连。
+  // 订阅由主壳 watchLatest() 打开后 ensure，避免 provider 创建时抢连。
   return remote;
 });
 

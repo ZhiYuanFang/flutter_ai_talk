@@ -1504,3 +1504,18 @@ While the home shell session is active, History WebSocket create/update/delete M
 - **WHEN** the user confirms switch-account or successful deregistration wipe
 - **THEN** the shared pool in memory and on disk MUST NOT retain the previous account’s history rows
 ---
+
+### Requirement: History watchLatest MUST consume SSE frames into SseHistoryPayload
+
+The feeding history repository `watchLatest` (or equivalent) MUST parse SSE `data` JSON frames whose shape matches the former history WebSocket application messages (`action` create/update/delete with `payload`) and MUST emit `SseHistoryPayload` for home merge / fly / disk persist consumers without requiring those consumers to know the transport is SSE. `watchLatest` MUST 解析与既有 history WS 业务帧同形的 SSE data，并产出 `SseHistoryPayload`；下游合并/飞入/落盘 MUST 不依赖传输为 WS。
+
+#### Scenario: create 帧合并进主页池
+
+- **WHEN** 历史 SSE 下发 `action=create` 且 payload 为有效历史记录
+- **THEN** 客户端 MUST 经 `watchLatest` 发出含该记录的 `SseHistoryPayload`
+- **AND** 主页历史合并行为 MUST 与变更前 WS 路径等价
+
+#### Scenario: delete 帧移除
+
+- **WHEN** 历史 SSE 下发 `action=delete` 且含记录 id
+- **THEN** 客户端 MUST 发出带 `removedRecordId` 的 `SseHistoryPayload`（或等价）

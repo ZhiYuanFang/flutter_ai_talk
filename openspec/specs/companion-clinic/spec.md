@@ -2434,3 +2434,13 @@ widget sync 派生 tip 时 **必须** 通过 read 读取留意 state，**不得*
 ---
 ---
 ---
+
+### Requirement: Clinic companion WebSocket client MUST be retired
+
+The App client MUST NOT maintain or reconnect a Pangbao clinic / companion WebSocket (`ClinicWsClient` or `/voice/clinic/ws` client path). With clinic UI entry already removed, remaining clinic WS code, providers, and reconnect hooks MUST be deleted or rendered unreachable. 客户端 MUST NOT 再维护诊疗/陪伴 WebSocket；入口已下线时 MUST 删除或使剩余 clinic WS 代码不可达。
+
+#### Scenario: 无 clinic WS 建连
+
+- **WHEN** 应用冷启动或主壳挂载
+- **THEN** 客户端 MUST NOT 发起 clinic/companion WebSocket Upgrade
+- **AND** MUST NOT 注册仅服务于 clinic WS 的 token 轮换 reconnect

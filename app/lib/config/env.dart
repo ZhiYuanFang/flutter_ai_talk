@@ -70,9 +70,15 @@ abstract final class AppEnv {
     defaultValue: '',
   );
 
-  /// 历史 WebSocket **完整 URL**；为空时由 [wsHistoryUrlEffective] 根据 [apiBaseUrl] 推导为 `/device/app/ws/history`。
+  /// 历史 WebSocket **完整 URL**（已硬切 SSE；仅兼容旧文档/探针，默认建连勿用）。
   static const wsHistoryUrl = String.fromEnvironment(
     'WS_HISTORY_URL',
+    defaultValue: '',
+  );
+
+  /// 历史 SSE **完整 URL**；为空时由 [historySseUrlEffective] 根据 [apiBaseUrl] 推导为 `/device/app/sse/history`。
+  static const historySseUrl = String.fromEnvironment(
+    'HISTORY_SSE_URL',
     defaultValue: '',
   );
 
@@ -148,20 +154,31 @@ abstract final class AppEnv {
   }
 
   /// 与网关约定一致：未配置 `WS_HISTORY_URL` 时由 HTTP 基址推导 `ws(s)://host[:port]/device/app/ws/history`（含 [apiBaseUrl] 的 path 前缀）。
+  /// 历史实时已硬切 SSE，见 [historySseUrlEffective]。
   static String get wsHistoryUrlEffective {
     if (wsHistoryUrl.isNotEmpty) return wsHistoryUrl;
+    return _wsPathFromApiBase('/device/app/ws/history');
+  }
+
+  /// 与网关约定一致：未配置 `HISTORY_SSE_URL` 时由 HTTP 基址推导 `http(s)://…/device/app/sse/history`。
+  static String get historySseUrlEffective {
+    if (historySseUrl.isNotEmpty) return historySseUrl;
+    return _httpPathFromApiBase('/device/app/sse/history');
+  }
+
+  static String _httpPathFromApiBase(String absolutePath) {
     final u = Uri.parse(apiBaseUrl);
     if (!u.hasScheme || u.host.isEmpty) return '';
-    final scheme = u.scheme == 'https' ? 'wss' : 'ws';
     var p = u.path;
     if (p == '/') {
       p = '';
     } else if (p.endsWith('/')) {
       p = p.substring(0, p.length - 1);
     }
-    final path = (p.isEmpty ? '/device/app/ws/history' : '$p/device/app/ws/history').replaceAll('//', '/');
+    final path =
+        (p.isEmpty ? absolutePath : '$p$absolutePath').replaceAll('//', '/');
     return Uri(
-      scheme: scheme,
+      scheme: u.scheme,
       host: u.host,
       port: u.hasPort ? u.port : null,
       path: path.startsWith('/') ? path : '/$path',

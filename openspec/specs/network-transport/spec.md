@@ -586,7 +586,7 @@ The project MUST maintain a Cursor rule (`.cursor/rules/ws-resilient-transport.m
 
 ### Requirement: `/voice/chat/ws` MUST 列为无鉴权传输例外
 
-The App client MUST treat `/voice/chat/ws` as a documented unauthenticated voice WebSocket exception alongside `/voice/asr/ws`: it MUST NOT require a JWT `auth` first frame via `ResilientWebSocketClient`, and MUST identify the session with `deviceNo` (and PCM metadata) in a JSON `start` frame. New authenticated business channels MUST continue to use `ResilientWebSocketClient`. App 客户端 MUST 将 `/voice/chat/ws` 与 `/voice/asr/ws` 一并列为已文档化的无鉴权语音 WebSocket 例外：MUST NOT 经 `ResilientWebSocketClient` 要求 JWT `auth` 首帧；MUST 在 JSON `start` 中以 `deviceNo`（及 PCM 元数据）标识会话。新增需鉴权业务通道 MUST 继续使用 `ResilientWebSocketClient`。
+The App client MUST treat `/voice/chat/ws` as a documented unauthenticated voice WebSocket exception alongside `/voice/asr/ws`: it MUST NOT require a JWT `auth` first frame via `ResilientWebSocketClient`, and MUST identify the session with `deviceNo` (and PCM metadata) in a JSON `start` frame. New authenticated business channels that remain on WebSocket MUST continue to use `ResilientWebSocketClient`. Feeding history realtime MUST use SSE instead of authenticated WebSocket. App 客户端 MUST 将 `/voice/chat/ws` 与 `/voice/asr/ws` 列为无鉴权语音 WS 例外；仍存的鉴权业务 WS MUST 用 `ResilientWebSocketClient`；喂养历史实时 MUST 改 SSE。
 
 #### Scenario: chat WS 不走鉴权韧性客户端模板
 
@@ -596,12 +596,51 @@ The App client MUST treat `/voice/chat/ws` as a documented unauthenticated voice
 
 #### Scenario: 历史/UCG/clinic 仍走韧性客户端
 
-- **WHEN** 客户端连接喂养历史、UCG 聊天或胖宝诊疗 WebSocket
-- **THEN** 仍 MUST 使用 `ResilientWebSocketClient`（或既有等价鉴权韧性实现）
----
----
----
----
----
----
----
+- **WHEN** 客户端需要喂养历史实时增量
+- **THEN** MUST 使用历史 SSE，MUST NOT 再要求历史走鉴权 `ResilientWebSocketClient`
+- **AND** UCG 聊天 WS 与 clinic WS MUST NOT 作为本变更后的生产实时通道（已拆除/退休）
+
+### Requirement: Feeding history realtime MUST use SSE not WebSocket
+
+The client MUST subscribe to feeding-history realtime updates via Server-Sent Events (SSE) over HTTPS against the gateway path agreed with `go_ai_talk` (`GET /device/app/sse/history` or equivalent), with `Authorization: Bearer <accessToken>` and `deviceNo` aligned to the authenticated session. The client MUST NOT open WebSocket Upgrade to `/device/app/ws/history` for production history sync. 喂养历史实时增量 MUST 经网关历史 SSE 订阅（Bearer + deviceNo）；生产路径 MUST NOT 再 Upgrade `/device/app/ws/history`。
+
+#### Scenario: 登录用户订阅历史 SSE
+
+- **WHEN** 用户已登录且主壳允许历史实时订阅且 `deviceNo` 就绪
+- **THEN** 客户端 MUST 发起历史 SSE 请求（Accept `text/event-stream`）
+- **AND** MUST 携带有效 Bearer access token
+
+#### Scenario: 硬切后不再连历史 WS
+
+- **WHEN** 应用构建未启用已废弃的 history WS 覆盖
+- **THEN** 客户端 MUST NOT 对 `/device/app/ws/history` 发起 WebSocket 连接
+
+### Requirement: History SSE auth failure MUST follow HTTP session-expiry UX
+
+When history SSE connect or stream ends with HTTP 401 (or equivalent unauthorized) and silent refresh hard-fails, the client MUST apply the same runtime session-expiry force-login behavior as authorized HTTP (sign out, toast as applicable, navigate to `/login`). The client MUST NOT enter an indefinite reconnect loop solely because SSE auth failed. 历史 SSE 鉴权失败且 refresh 硬失败时 MUST 走与鉴权 HTTP 一致的运行中过期登出；MUST NOT 仅因 SSE 鉴权失败而无限重连。
+
+#### Scenario: SSE 401 且 refresh 无效
+
+- **WHEN** 历史 SSE 返回 401 且 `shouldHardSignOutAfterRefreshFailure` 为 true
+- **THEN** 客户端 MUST 登出并导航至 `/login`（或等价强制登录路径）
+- **AND** MUST NOT 持续空转重试该 SSE
+
+### Requirement: Voice ASR and chat WebSockets remain unauthenticated exceptions
+
+The client MUST continue to use WebSocket for `/voice/asr/ws` and `/voice/chat/ws` as documented unauthenticated PCM uplink/downlink channels. This change MUST NOT convert voice realtime to SSE. 语音 ASR/Chat MUST 继续使用无鉴权 WebSocket；本变更 MUST NOT 将语音改为 SSE。
+
+#### Scenario: 横屏语音仍走 Chat WS
+
+- **WHEN** 用户在横屏语音回合上行 PCM
+- **THEN** 客户端 MUST 使用 `/voice/chat/ws`（或既有等价 WS）
+- **AND** MUST NOT 要求历史 SSE 承载 PCM
+
+### Requirement: History realtime MUST NOT use ResilientWebSocketClient
+
+Feeding history realtime MUST be implemented via the history SSE client path and MUST NOT be added as a new authenticated `ResilientWebSocketClient` channel. 喂养历史实时 MUST 走历史 SSE，MUST NOT 再作为鉴权 Resilient WS 通道实现。
+
+#### Scenario: 禁止为历史新建鉴权 WS 循环
+
+- **WHEN** 开发者实现喂养历史实时增量
+- **THEN** MUST 使用历史 SSE 客户端路径
+- **AND** MUST NOT 为历史新增手写或 Resilient 鉴权 WS 传输循环

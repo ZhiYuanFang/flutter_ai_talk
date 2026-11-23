@@ -3,10 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/relative_calendar_day.dart';
-import '../../network/ws_connection_phase.dart';
 import '../../providers/session_provider.dart';
 import '../../theme/app_visual_tokens.dart';
-import '../../ui/home_history_ws_status_banner.dart';
 import '../theme/ucg_theme.dart';
 import '../data/ucg_models.dart';
 import '../../session/token_expiry.dart';
@@ -16,11 +14,6 @@ import 'ucg_interaction_inbox_screen.dart';
 import 'ucg_login_gate.dart';
 import 'widgets/ucg_network_image.dart';
 import 'widgets/ucg_visual_widgets.dart';
-
-/// 消息 Tab chat WS 连接中文案。
-const _kUcgChatWsConnectingMessage = '正在连接…';
-/// 消息 Tab chat WS 连接失败文案。
-const _kUcgChatWsGaveUpMessage = '连接失败，请检查网络后点击重连';
 
 class UcgMessagesTab extends ConsumerStatefulWidget {
   const UcgMessagesTab({super.key, this.onBackToFeeding});
@@ -40,50 +33,16 @@ class _UcgMessagesTabState extends ConsumerState<UcgMessagesTab> {
   var _convLoadingMore = false;
   var _lastInteractionUnread = 0;
   String? _convError;
-  StreamSubscription<UcgChatMessage>? _wsMsgSub;
-  StreamSubscription<void>? _wsNotifSub;
-  StreamSubscription<WsConnectionPhase>? _wsPhaseSub;
-  var _chatWsPhase = WsConnectionPhase.disconnected;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
     unawaited(_loadConversationsFirst(initial: true));
-    _bindWsListeners();
-  }
-
-  void _bindWsListeners() {
-    final repo = ref.read(ucgRepositoryProvider);
-    _chatWsPhase = repo.chatWsPhase;
-    _wsPhaseSub = repo.chatWsPhaseStream.listen((phase) {
-      if (!mounted) return;
-      setState(() => _chatWsPhase = phase);
-    });
-    _wsMsgSub = repo.incomingMessages.listen((_) {
-      if (!mounted) return;
-      unawaited(() async {
-        await _loadConversationsFirst();
-        _applyBadgeFromVisibleList();
-      }());
-    });
-    _wsNotifSub = repo.notificationEvents.listen((_) {
-      if (!mounted) return;
-      bumpUcgNotificationsRefresh(ref);
-      unawaited(() async {
-        final page = await ref.refresh(ucgCommentNotificationsProvider.future);
-        if (!mounted) return;
-        _lastInteractionUnread = page.unreadCount;
-        _applyBadgeFromVisibleList();
-      }());
-    });
   }
 
   @override
   void dispose() {
-    _wsMsgSub?.cancel();
-    _wsNotifSub?.cancel();
-    _wsPhaseSub?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -233,56 +192,6 @@ class _UcgMessagesTabState extends ConsumerState<UcgMessagesTab> {
     await _loadConversationsFirst();
   }
 
-  /// 点击失败横条：resetStrike + 既有 reconnect（不改传输退避策略）。
-  void _onReconnectChatWs() {
-    unawaited(
-      ref.read(ucgRepositoryProvider).reconnectChatWebSocket(resetStrike: true),
-    );
-  }
-
-  /// 仅在主壳会话已激活且已登录绑定时展示；ready 不展示。
-  Widget _buildChatWsStatusBanner() {
-    if (!ucgHomeSessionActive) return const SizedBox.shrink();
-    if (!ref.read(sessionProvider).isLoggedIn) return const SizedBox.shrink();
-    if (!isUcgWxAccountBound(ref.read(ucgCurrentUserIdProvider))) {
-      return const SizedBox.shrink();
-    }
-    final repo = ref.read(ucgRepositoryProvider);
-    final phase = _chatWsPhase;
-    if (phase == WsConnectionPhase.ready) {
-      return const SizedBox.shrink();
-    }
-    if (phase == WsConnectionPhase.gaveUp) {
-      return HomeHistoryWsStatusBanner(
-        visible: true,
-        message: _kUcgChatWsGaveUpMessage,
-        onReconnect: _onReconnectChatWs,
-      );
-    }
-    final connecting = phase == WsConnectionPhase.autoReconnecting ||
-        (phase == WsConnectionPhase.disconnected &&
-            repo.isChatWsConnectionDesired);
-    if (!connecting) return const SizedBox.shrink();
-    return HomeHistoryWsStatusBanner(
-      visible: true,
-      message: _kUcgChatWsConnectingMessage,
-      onReconnect: () {},
-      reconnecting: true,
-      tapEnabled: false,
-      variant: HomeHistoryWsBannerVariant.info,
-    );
-  }
-
-  Widget _wrapWithWsBanner(Widget child) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _buildChatWsStatusBanner(),
-        Expanded(child: child),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(sessionProvider.select((s) => s.isLoggedIn))) {
@@ -391,7 +300,7 @@ class _UcgMessagesTabState extends ConsumerState<UcgMessagesTab> {
       title: '消息',
       subtitle: '与宝妈宝爸私信聊天',
       leading: ucgBackLeading(context, widget.onBackToFeeding),
-      body: _wrapWithWsBanner(listBody),
+      body: listBody,
     );
   }
 }

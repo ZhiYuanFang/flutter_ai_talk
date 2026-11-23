@@ -7,14 +7,11 @@ import '../api/ai_quota_codes.dart';
 import '../api/api_client.dart';
 import '../api/api_exceptions.dart';
 import '../config/env.dart';
-import '../network/resilient_websocket_client.dart';
-import '../network/ws_auth_error_handler.dart';
-import '../network/ws_connect_context.dart';
-import '../network/ws_connection_config.dart';
-import '../network/ws_phase_mapping.dart';
-import '../providers/ai_quota_dialog_bus.dart';
+import '../network/history_sse_client.dart';
+import '../providers/session_provider.dart';
 import '../providers/toast_bus.dart';
 import '../api/app_debug_log.dart';
+import '../session/session_expiry_force_login.dart';
 import 'history_mapper.dart';
 import 'history_post_outcome.dart';
 import 'history_list_page.dart';
@@ -24,52 +21,43 @@ import 'feed_repository.dart';
 
 typedef DeviceNoGetter = String? Function();
 
-/// 远程 Feed：历史分页、更新、文本对话、WebSocket（构造参数 [wsUrl] 非空时建连）。
+/// 远程 Feed：历史分页、更新、文本对话、历史 SSE（[historySseUrl] 非空时订阅）。
 class RemoteFeedRepository implements FeedRepository {
   RemoteFeedRepository({
     required ApiClient api,
     required DeviceNoGetter deviceNoGetter,
-    required String wsUrl,
+    required String historySseUrl,
     required Ref ref,
   })  : _api = api,
         _deviceNoGetter = deviceNoGetter,
-        _wsUrl = wsUrl,
+        _historySseUrl = historySseUrl,
         _ref = ref {
-    _wsClient = ResilientWebSocketClient(
-      WsConnectionConfig(
-        url: _wsUrl,
-        channelLabel: 'history',
-        requireSubscribeGate: true,
-        shouldConnect: () async {
-          if (_wsUrl.isEmpty) return false;
-          final dn = _deviceNoGetter();
-          return dn != null && dn.isNotEmpty;
-        },
-        prepareToken: _prepareWsConnectContext,
-        buildAuthFrame: (ctx) => {
-          'type': 'auth',
-          'accessToken': ctx.accessToken,
-          'deviceNo': ctx.deviceNo,
-        },
-        onApplicationFrame: _onHistoryApplicationFrame,
-        onErrorFrame: _onHistoryWsError,
-      ),
+    _sseClient = HistorySseClient(
+      url: _historySseUrl,
+      accessTokenProvider: () => _ref.read(sessionProvider).accessToken,
+      deviceNoProvider: _deviceNoGetter,
+      onApplicationFrame: _onHistoryApplicationFrame,
+      trySilentRefresh: () => _ref.read(sessionProvider).trySilentRefresh(),
+      onUnauthorizedHardFailure: () =>
+          applyRuntimeSessionExpiryForceLoginFromRef(_ref),
     );
-    _wsClient.readyStream.listen(_emitWsReady);
-    _wsClient.phaseStream.listen((p) => _emitPhase(historyWsPhaseFromShared(p)));
+    _sseClient.readyStream.listen(_emitWsReady);
+    _sseClient.phaseStream.listen(_emitPhase);
   }
 
   final ApiClient _api;
   final DeviceNoGetter _deviceNoGetter;
-  final String _wsUrl;
+  final String _historySseUrl;
   final Ref _ref;
 
   final List<HistoryRecord> _cache = [];
-  final StreamController<SseHistoryPayload> _controller = StreamController<SseHistoryPayload>.broadcast();
-  final StreamController<bool> _wsReadyController = StreamController<bool>.broadcast();
+  final StreamController<SseHistoryPayload> _controller =
+      StreamController<SseHistoryPayload>.broadcast();
+  final StreamController<bool> _wsReadyController =
+      StreamController<bool>.broadcast();
   final StreamController<HistoryWsPhase> _phaseController =
       StreamController<HistoryWsPhase>.broadcast();
-  late final ResilientWebSocketClient _wsClient;
+  late final HistorySseClient _sseClient;
   HistoryWsPhase _phase = HistoryWsPhase.disconnected;
   var _wsReady = false;
 
@@ -87,7 +75,7 @@ class RemoteFeedRepository implements FeedRepository {
 
   @override
   bool get isHistoryWebSocketReady =>
-      _wsUrl.isNotEmpty &&
+      _historySseUrl.isNotEmpty &&
       (_deviceNoGetter()?.isNotEmpty ?? false) &&
       _wsReady;
 
@@ -109,7 +97,7 @@ class RemoteFeedRepository implements FeedRepository {
   }
 
   void _resetStrike() {
-    _wsClient.resetStrike();
+    _sseClient.resetStrike();
     if (_phase == HistoryWsPhase.gaveUp) {
       _emitPhase(HistoryWsPhase.disconnected);
     }
@@ -119,20 +107,14 @@ class RemoteFeedRepository implements FeedRepository {
   void resetHistoryWebSocketStrike() => _resetStrike();
 
   @override
-  void onAppLifecycleResumed() => _wsClient.onAppLifecycleResumed();
+  void onAppLifecycleResumed() => _sseClient.onAppLifecycleResumed();
 
   @override
   Future<({bool ready, HistoryWsPhase phase, String detail})>
       waitForHistoryWsReadyOrTerminal({
     Duration timeout = const Duration(seconds: 25),
-  }) async {
-    final r = await _wsClient.waitForReadyOrTerminal(timeout: timeout);
-    return (
-      ready: r.ready,
-      phase: historyWsPhaseFromShared(r.phase),
-      detail: r.detail,
-    );
-  }
+  }) =>
+      _sseClient.waitForReadyOrTerminal(timeout: timeout);
 
   void _mergeInbound(HistoryRecord incoming) {
     final i = _cache.indexWhere((e) => e.id == incoming.id);
@@ -151,26 +133,6 @@ class RemoteFeedRepository implements FeedRepository {
     if (!_controller.isClosed) {
       _controller.add(SseHistoryPayload(record: null, removedRecordId: id));
     }
-  }
-
-  Future<WsConnectContext?> _prepareWsConnectContext() => prepareDeviceWsConnectContext(
-        _ref,
-        deviceNo: _deviceNoGetter(),
-        shouldToastHardFailure: () => historyWsShouldToastHardFailure(_ref),
-      );
-
-  Future<bool> _onHistoryWsError(Map<String, dynamic> decoded) async {
-    final result = await handleWsAuthOrQuotaError(
-      _ref,
-      decoded,
-      onQuotaDialog: (c) => _ref.requestAiQuotaDialog(c),
-      onGenericError: _toast,
-      genericErrorSchedulesReconnect: true,
-    );
-    if (result.requestLoginDialog) {
-      _ref.requestAiQuotaDialog(kAiCodeNotLoggedIn);
-    }
-    return result.scheduleReconnect;
   }
 
   void _onHistoryApplicationFrame(Map<String, dynamic> decoded) {
@@ -203,22 +165,25 @@ class RemoteFeedRepository implements FeedRepository {
     _mergeInbound(record);
   }
 
-  void _ensureWs() {
+  void _ensureSse() {
     if (AppEnv.disablePangbaoWebSocketSpike) return;
-    _wsClient.setConnectionDesired(true);
+    if (_historySseUrl.isEmpty) return;
+    _sseClient.setConnectionDesired(true);
   }
 
   @override
   Future<void> reconnectHistoryWebSocket({bool resetStrike = false}) async {
     if (AppEnv.disablePangbaoWebSocketSpike) return;
-    _wsClient.setConnectionDesired(true);
-    await _wsClient.reconnect(resetStrike: resetStrike);
+    if (!_ref.read(sessionProvider).isLoggedIn) return;
+    if (_historySseUrl.isEmpty) return;
+    _sseClient.setConnectionDesired(true);
+    await _sseClient.reconnect(resetStrike: resetStrike);
   }
 
   @override
   void disconnectHistoryWebSocket() {
-    _wsClient.setSubscribeActive(false);
-    _wsClient.setConnectionDesired(false);
+    _sseClient.setSubscribeActive(false);
+    _sseClient.setConnectionDesired(false);
   }
 
   @override
@@ -684,19 +649,19 @@ class RemoteFeedRepository implements FeedRepository {
 
   @override
   Stream<SseHistoryPayload> watchLatest() {
-    _wsClient.setSubscribeActive(true);
+    _sseClient.setSubscribeActive(true);
     return _controller.stream;
   }
 
   @override
   void ensureHistoryWebSocketConnected() {
     if (AppEnv.disablePangbaoWebSocketSpike) return;
-    _ensureWs();
+    _ensureSse();
   }
 
   void dispose() {
-    _wsClient.setSubscribeActive(false);
-    _wsClient.dispose();
+    _sseClient.setSubscribeActive(false);
+    _sseClient.dispose();
     if (!_wsReadyController.isClosed) {
       _wsReadyController.close();
     }

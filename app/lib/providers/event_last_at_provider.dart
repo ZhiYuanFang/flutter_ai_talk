@@ -118,29 +118,33 @@ DateTime? lookupEventLastAtCache(
 }
 
 /// 真历史入内存时 max 刷新缓存（不处理删除；删除走 [invalidateEventLastAtForRemovedRecord]）。
+///
+/// 必须在当前同步栈内 [ref.read]：会话/deviceNo 变更后 microtask 再读会触发
+/// Riverpod `!_didChangeDependency`（过期 Ref）。
 void scheduleEventLastAtObserveFromHistory(
   Ref ref,
   List<HistoryRecord> real,
   List<EventDefinition> catalog,
 ) {
+  final dn =
+      ref.read(deviceNoNotifierProvider).asData?.value?.trim() ?? '';
+  if (dn.isEmpty || !ref.read(sessionProvider).isLoggedIn) return;
+  final tips = <String, DateTime>{};
+  for (final r in real) {
+    final at = occurrenceInstant(r, includeActive: true);
+    if (at == null) continue;
+    final id = historyRecordEventId(r);
+    final root = id.isNotEmpty
+        ? rootEventIdForCatalog(id, catalog)
+        : (lookupEventForRecord(catalog, r)?.id.trim() ?? '');
+    if (root.isEmpty) continue;
+    final prev = tips[root];
+    if (prev == null || at.isAfter(prev)) tips[root] = at;
+  }
+  if (tips.isEmpty) return;
+  final notifier = ref.read(eventLastAtCacheProvider.notifier);
   Future.microtask(() async {
-    final dn =
-        ref.read(deviceNoNotifierProvider).asData?.value?.trim() ?? '';
-    if (dn.isEmpty || !ref.read(sessionProvider).isLoggedIn) return;
-    final tips = <String, DateTime>{};
-    for (final r in real) {
-      final at = occurrenceInstant(r, includeActive: true);
-      if (at == null) continue;
-      final id = historyRecordEventId(r);
-      final root = id.isNotEmpty
-          ? rootEventIdForCatalog(id, catalog)
-          : (lookupEventForRecord(catalog, r)?.id.trim() ?? '');
-      if (root.isEmpty) continue;
-      final prev = tips[root];
-      if (prev == null || at.isAfter(prev)) tips[root] = at;
-    }
-    if (tips.isEmpty) return;
-    await ref.read(eventLastAtCacheProvider.notifier).observeMany(tips);
+    await notifier.observeMany(tips);
   });
 }
 

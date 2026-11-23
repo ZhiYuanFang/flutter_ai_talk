@@ -9,10 +9,8 @@ import '../../bootstrap/pangbao_transport_release.dart';
 import '../../providers/authorized_api_client_provider.dart';
 import '../../providers/session_provider.dart';
 import '../../providers/settings_baby.dart';
-import '../../providers/toast_bus.dart';
-import '../../session/session_controller.dart';
+import '../../session/session_expiry_force_login.dart';
 import '../../session/token_expiry.dart';
-import '../../network/ws_session_binding.dart';
 import '../data/ucg_api_client.dart';
 import '../data/ucg_compose_draft_store.dart';
 import '../data/ucg_models.dart';
@@ -24,27 +22,20 @@ Future<void>? _syncUcgUnreadInFlight;
 /// in-flight 期间又有校准请求时置脏，结束后补跑一轮。
 var _syncUcgUnreadDirty = false;
 
-/// UCG Home 会话是否已激活（WS + unread）；provider 创建时不自动激活。
+/// UCG Home 会话是否已激活（unread HTTP）；provider 创建时不自动激活。
 var _ucgHomeSessionActive = false;
 
-/// 探针等路径激活 UCG 时 Home 未挂载，仍应保持 chat WS desired。
-var _ucgHomeSessionIgnoresMountGate = false;
-
-/// 本会话 UCG WS 首次 ready 后 baseline HTTP 是否已触发。
+/// 本会话 UCG unread baseline HTTP 是否已触发。
 var _ucgUnreadBaselineSynced = false;
 
 bool get ucgHomeSessionActive => _ucgHomeSessionActive;
 
-bool _ucgTransportMountAllowed() =>
-    PangbaoHomeTransportGate.isHomeMounted || _ucgHomeSessionIgnoresMountGate;
-
 void resetUcgHomeSessionState() {
   _ucgHomeSessionActive = false;
-  _ucgHomeSessionIgnoresMountGate = false;
   _ucgUnreadBaselineSynced = false;
 }
 
-/// gate 后串行激活 UCG：unread HTTP → await chat WS ready（推送已全局化，不在此注册）。
+/// gate 后激活 UCG：unread HTTP 校准（推送已全局化；chat WS 已拆除）。
 ///
 /// [ref] 接受 Riverpod [Ref] 或 [WidgetRef]；返回激活摘要（探针展示用）。
 Future<String> activateUcgHomeSession(
@@ -59,49 +50,22 @@ Future<String> activateUcgHomeSession(
     return 'skipped: no wxId';
   }
 
-  final repo = ref.read(ucgRepositoryProvider);
   if (_ucgHomeSessionActive) {
-    _syncUcgWsDesired(ref, repo);
-    return 'already active · wsReady=${repo.isWsConnected} phase=${repo.chatWsPhase.name}';
+    return 'already active · unread-only';
   }
 
-  _ucgHomeSessionIgnoresMountGate = !requireHomeMounted;
   _ucgHomeSessionActive = true;
 
   await syncUcgUnreadFromServer(ref);
   await syncUcgLauncherBadgeFromUnread(ref);
   _ucgUnreadBaselineSynced = true;
 
-  repo.setWsConnectionDesired(true);
-  final ws = await repo.waitForChatWebSocketReady();
-  if (!ws.ready) {
-    repo.setWsConnectionDesired(false);
-    return 'unread ok · WS ${ws.detail} (${ws.elapsedMs}ms)';
-  }
-
-  return 'unread → WS ready (${ws.elapsedMs}ms)';
+  return 'unread ok (chat ws retired)';
 }
 
-/// 离开 Home / release：关闭 chat WS，重置会话标记（不 dispose provider）。
+/// 离开 Home / release：重置会话标记（不 dispose provider）。
 Future<void> deactivateUcgHomeSession(dynamic ref) async {
   resetUcgHomeSessionState();
-  if (ref.exists(ucgRepositoryProvider)) {
-    ref.read(ucgRepositoryProvider).setWsConnectionDesired(false);
-  }
-}
-
-void _syncUcgWsDesired(dynamic ref, UcgRepository repo) {
-  if (!_ucgHomeSessionActive || !_ucgTransportMountAllowed()) {
-    repo.setWsConnectionDesired(false);
-    return;
-  }
-  final loggedIn = ref.read(sessionProvider).isLoggedIn;
-  final wxId = ref.read(ucgCurrentUserIdProvider);
-  if (loggedIn && isUcgWxAccountBound(wxId)) {
-    repo.setWsConnectionDesired(true);
-  } else {
-    repo.setWsConnectionDesired(false);
-  }
 }
 
 Future<void> syncUcgUnreadAndBadge(dynamic ref) async {
@@ -258,10 +222,17 @@ final ucgRepositoryProvider = Provider<UcgRepository>((ref) {
       final session = ref.read(sessionProvider);
       if (!session.isLoggedIn) return null;
       final ok = await session.ensureFreshSession();
-      if (!ok) return null;
+      if (!ok) {
+        if (ref.read(sessionProvider).shouldHardSignOutAfterRefreshFailure) {
+          await applyRuntimeSessionExpiryForceLoginFromRef(
+            ref,
+            signOutIfNeeded: true,
+          );
+        }
+        return null;
+      }
       return ref.read(sessionProvider).accessToken;
     },
-    onWsErrorToast: (message) => ref.showApiToastError(message),
   );
   ref.onDispose(repo.dispose);
 
@@ -272,61 +243,12 @@ final ucgRepositoryProvider = Provider<UcgRepository>((ref) {
   ref.listen<bool>(sessionProvider.select((s) => s.isLoggedIn), (prev, loggedIn) {
     if (!loggedIn) {
       resetUcgHomeSessionState();
-      _syncUcgWsDesired(ref, repo);
       ref.read(ucgUnreadCountProvider.notifier).state = 0;
       return;
     }
-    _syncUcgWsDesired(ref, repo);
     if (_ucgHomeSessionActive) {
       unawaited(syncUcgUnreadAndBadge(ref));
     }
-  });
-  ref.listen<String?>(ucgCurrentUserIdProvider, (_, __) {
-    _syncUcgWsDesired(ref, repo);
-  });
-  ref.listen<String?>(sessionProvider.select((s) => s.accessToken), (prev, next) {
-    if (next == null || next.isEmpty) return;
-    if (!_ucgHomeSessionActive || !_ucgTransportMountAllowed()) return;
-    final loggedIn = ref.read(sessionProvider).isLoggedIn;
-    final wxId = ref.read(ucgCurrentUserIdProvider);
-    if (SessionController.isAccessTokenRotation(prev, next) &&
-        loggedIn &&
-        isUcgWxAccountBound(wxId)) {
-      unawaited(repo.reconnectChatWebSocket(resetStrike: false));
-    }
-  });
-  bindAuthenticatedWsSession(
-    ref,
-    reconnect: ({bool resetStrike = false}) => repo.reconnectChatWebSocket(resetStrike: resetStrike),
-    shouldReconnect: () {
-      if (!_ucgHomeSessionActive) return false;
-      if (!_ucgTransportMountAllowed()) return false;
-      if (!ref.read(sessionProvider).isLoggedIn) return false;
-      return isUcgWxAccountBound(ref.read(ucgCurrentUserIdProvider));
-    },
-  );
-
-  final notifSub = repo.notificationEvents.listen((_) {
-    ref.read(ucgNotificationsChangedProvider.notifier).state++;
-    bumpUcgUnreadOptimisticNotification(ref);
-  });
-  final msgSub = repo.incomingMessages.listen((msg) {
-    bumpUcgUnreadOptimisticChat(ref, msg);
-  });
-  var wsWasReady = repo.isWsConnected;
-  if (wsWasReady) {
-    maybeSyncUcgUnreadBaselineOnWsReady(ref);
-  }
-  final wsReadySub = repo.wsReadyStream.listen((ready) {
-    if (ready && !wsWasReady) {
-      maybeSyncUcgUnreadBaselineOnWsReady(ref);
-    }
-    wsWasReady = ready;
-  });
-  ref.onDispose(() {
-    notifSub.cancel();
-    msgSub.cancel();
-    wsReadySub.cancel();
   });
 
   return repo;
