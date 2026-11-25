@@ -408,24 +408,9 @@ When `SessionController.isRefreshInFlight` is true, WebSocket connect preparatio
 
 #### Scenario: Hard refresh failure still prompts login
 
-- **WHEN** `trySilentRefresh` 失败且 `shouldHardSignOutAfterRefreshFailure` 为 true
-- **THEN** 客户端 MAY 展示登录过期/去登录 UX（与 HTTP 401 路径一致）
----
----
----
----
----
----
----
----
----
----
----
----
----
----
-
-<!-- migrated-from: side-effect-http-governance -->
+- **WHEN** `trySilentRefresh` 失败且 `shouldHardSignOutAfterRefreshFailure` 为 true 且用户曾处于登录态（运行中路径）
+- **THEN** 客户端 MUST 展示登录过期/去登录 UX（与 HTTP 401 路径一致）
+- **AND** 客户端 MUST 导航至 `/login`
 
 ### Requirement: Listener-triggered HTTP MUST use in-flight deduplication
 
@@ -644,3 +629,13 @@ Feeding history realtime MUST be implemented via the history SSE client path and
 - **WHEN** 开发者实现喂养历史实时增量
 - **THEN** MUST 使用历史 SSE 客户端路径
 - **AND** MUST NOT 为历史新增手写或 Resilient 鉴权 WS 传输循环
+
+### Requirement: WS hard refresh failure MUST force login like HTTP 401
+
+After a WebSocket auth failure where silent refresh ends with hard invalid refresh while the user was logged in at runtime, the client MUST sign out and navigate to `/login`, aligned with the authorized HTTP 401 path. 运行中 WS 鉴权失败且 refresh 明确无效时，客户端 MUST 登出并导航至 `/login`，与 HTTP 401 硬失败路径一致。
+
+#### Scenario: History WS 40301 hard refresh failure
+
+- **WHEN** 历史 WS 收到 40301、`trySilentRefresh` 失败且 `shouldHardSignOutAfterRefreshFailure` 为 true
+- **THEN** 客户端 MUST 清除本地 session（若尚未清除）
+- **AND** 客户端 MUST 导航至 `/login`

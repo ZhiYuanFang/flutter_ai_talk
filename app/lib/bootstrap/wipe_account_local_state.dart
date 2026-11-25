@@ -18,6 +18,7 @@ import '../providers/session_provider.dart';
 import '../providers/settings_baby.dart';
 import '../providers/sign_in_channel_provider.dart';
 import '../providers/prediction_recall_provider.dart';
+import '../providers/user_babies_provider.dart';
 import '../providers/user_profile_provider.dart';
 
 /// 切换账号 / 注销后的本地擦除（宝宝 + 喂养 + 会话侧缓存）。
@@ -62,6 +63,7 @@ Future<void> wipeAccountLocalState(ProviderContainer container) async {
   }
 
   container.invalidate(settingsBabyProvider);
+  container.invalidate(userBabiesProvider);
   container.invalidate(userProfileProvider);
   container.read(babyAvatarRevisionProvider.notifier).state++;
 }

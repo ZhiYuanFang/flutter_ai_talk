@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pangbao_app/data/baby_member.dart';
 import 'package:pangbao_app/data/repositories.dart';
 import 'package:pangbao_app/data/user_account_profile.dart';
 import 'package:pangbao_app/providers/repositories.dart';
@@ -22,6 +23,14 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> bindUsernameWx({required String jsCode, String? platform}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> bindApple({required String identityToken, String? platform}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> bindWx({required String jsCode, String? platform}) async =>
       throw UnimplementedError();
 
   @override
@@ -46,8 +55,25 @@ class _FakeAuthRepository implements AuthRepository {
   Future<void> signInWithWeChat() async => throw UnimplementedError();
 
   @override
+  Future<void> signInWithApple() async => throw UnimplementedError();
+
+  @override
   Future<UserAccountProfile> fetchUserProfile() async =>
       const UserAccountProfile(account: '', isWxBound: false, isAppleBound: false, authProviders: []);
+
+  @override
+  Future<List<BabyMemberItem>> listBabies() async => const [];
+
+  @override
+  Future<String> focusBaby(String deviceNo) async => throw UnimplementedError();
+
+  @override
+  Future<String> createBaby({
+    required String babyName,
+    required int birthdayUnixSec,
+    required int sex,
+  }) async =>
+      throw UnimplementedError();
 
   @override
   Future<void> signOut() async => throw UnimplementedError();

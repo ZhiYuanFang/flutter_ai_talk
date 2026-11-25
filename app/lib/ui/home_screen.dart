@@ -44,6 +44,7 @@ import 'home_active_timing_reminder_dialog.dart';
 import 'home_history_edit_sheet.dart';
 import 'home_history_scroll.dart';
 import 'home_history_ws_status_banner.dart';
+import 'baby_switcher_sheet.dart';
 import 'home_immersive_header.dart';
 import 'home_history_timeline_tile.dart';
 import 'home_input_channel.dart';
@@ -64,6 +65,7 @@ import '../providers/repositories.dart';
 import '../providers/session_provider.dart';
 import '../providers/baby_display_provider.dart';
 import '../providers/toast_bus.dart';
+import '../providers/user_babies_provider.dart';
 import 'widgets/app_empty_state_gallery.dart';
 import 'widgets/app_glass_overlay.dart';
 import 'widgets/app_toast.dart';
@@ -1207,6 +1209,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         tokens?.shellColor ?? Theme.of(context).scaffoldBackgroundColor;
     // 沉浸头身份条：经展示快照 Provider（L2）。
     final babyDisplay = ref.watch(babyDisplayProvider);
+    final babyCount =
+        ref.watch(userBabiesProvider).asData?.value.length ?? 0;
+    final multiBaby = loggedIn && babyCount > 1;
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: shellBg,
@@ -1224,6 +1229,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       nickname: babyDisplay.nickname,
                       ageText: babyDisplay.ageText,
                       onAvatarTap: () => context.push('/settings'),
+                      showBabySwitcherHint: multiBaby,
+                      onIdentityTap: multiBaby
+                          ? () => unawaited(showBabySwitcherSheet(context, ref))
+                          : null,
                       // 趋势入口：先登录/绑定门禁，通过后再进 /trends
                       onTrendsTap: () async {
                         if (!await _ensureRemoteGate()) return;

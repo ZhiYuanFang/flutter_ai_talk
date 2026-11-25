@@ -1,6 +1,7 @@
 import 'package:package_info_plus/package_info_plus.dart';
 
 export 'feed_repository.dart';
+import 'baby_member.dart';
 import 'history_hourly_dual_day.dart';
 import 'models.dart';
 import 'user_account_profile.dart';
@@ -30,6 +31,19 @@ abstract class AuthRepository {
   Future<void> createUsernameForWx(String account, String password);
 
   Future<UserAccountProfile> fetchUserProfile();
+
+  /// 列出当前账号全部成员宝宝（含焦点）。
+  Future<List<BabyMemberItem>> listBabies();
+
+  /// 切换焦点宝宝；成功后调用方应同步本地 deviceNo 与 JWT。
+  Future<String> focusBaby(String deviceNo);
+
+  /// parent 创建虚拟宝宝；成功返回新 `deviceNo`（服务端默认切焦点）。
+  Future<String> createBaby({
+    required String babyName,
+    required int birthdayUnixSec,
+    required int sex,
+  });
 
   Future<void> signOut();
 

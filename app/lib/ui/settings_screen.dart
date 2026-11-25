@@ -24,6 +24,7 @@ import 'version_prompt.dart';
 import 'widgets/app_glass_overlay.dart';
 import 'widgets/app_toast.dart';
 import 'widgets/baby_avatar.dart';
+import 'widgets/multi_baby_switcher_panel.dart';
 import 'widgets/settings_glass_panel.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -174,6 +175,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       : Text('加载失败：$e'),
                 ),
               if (loggedIn) ...[
+                const SizedBox(height: 12),
+                const MultiBabySwitcherPanel(),
                 const SizedBox(height: 12),
                 _buildGlassTile(
                   context,

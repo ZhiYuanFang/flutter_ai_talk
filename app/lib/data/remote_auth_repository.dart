@@ -14,6 +14,7 @@ import '../wechat/wechat_auth_exception.dart';
 import '../providers/authorized_api_client_provider.dart';
 import '../session/credential_history_store.dart';
 import '../session/session_device_token_sync.dart';
+import 'baby_member.dart';
 import 'user_account_profile.dart';
 import 'repositories.dart' show AuthRepository;
 
@@ -211,6 +212,58 @@ class RemoteAuthRepository implements AuthRepository {
       throw ApiBusinessException(-1, '用户 profile 为空');
     }
     return UserAccountProfile.fromGateway(data);
+  }
+
+  @override
+  Future<List<BabyMemberItem>> listBabies() async {
+    final data = await _api.getEnvelope('/device/app/api/user/babies');
+    final raw = data?['items'];
+    if (raw is! List) return const [];
+    final out = <BabyMemberItem>[];
+    for (final item in raw) {
+      if (item is Map) {
+        final m = Map<String, dynamic>.from(item);
+        final parsed = BabyMemberItem.fromGateway(m);
+        if (parsed.deviceNo.isNotEmpty) out.add(parsed);
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<String> focusBaby(String deviceNo) async {
+    final no = deviceNo.trim();
+    if (no.isEmpty) {
+      throw ApiBusinessException(-1, 'deviceNo 不能为空');
+    }
+    final data = await _api.postJsonEnvelope(
+      '/device/app/api/user/babies/focus',
+      {'deviceNo': no},
+      withAuthorization: true,
+    );
+    return readGatewayStr(data ?? const {}, 'deviceNo', 'device_no') ?? no;
+  }
+
+  @override
+  Future<String> createBaby({
+    required String babyName,
+    required int birthdayUnixSec,
+    required int sex,
+  }) async {
+    final data = await _api.postJsonEnvelope(
+      '/device/app/api/user/babies/create',
+      {
+        'babyName': babyName.trim(),
+        'birthday': birthdayUnixSec,
+        'sex': sex,
+      },
+      withAuthorization: true,
+    );
+    final dn = readGatewayStr(data ?? const {}, 'deviceNo', 'device_no');
+    if (dn == null || dn.isEmpty) {
+      throw ApiBusinessException(-1, '创建成功但未返回宝宝信息');
+    }
+    return dn;
   }
 
   @override

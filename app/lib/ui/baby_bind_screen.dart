@@ -22,6 +22,7 @@ import '../providers/home_history_notifier.dart';
 import '../providers/repositories.dart';
 import '../providers/settings_baby.dart';
 import '../providers/toast_bus.dart';
+import '../providers/user_babies_provider.dart';
 import '../session/session_device_token_sync.dart';
 import '../theme/app_color.dart';
 import '../theme/app_visual_tokens.dart';
@@ -172,6 +173,7 @@ class _BabyBindScreenState extends ConsumerState<BabyBindScreen> {
     }
     await ref.read(deviceNoNotifierProvider.notifier).setLocal(no);
     ref.invalidate(settingsBabyProvider);
+    ref.invalidate(userBabiesProvider);
     _scheduleHistoryBootstrapAfterBind();
     unawaited(
       ref
@@ -252,45 +254,62 @@ class _BabyBindScreenState extends ConsumerState<BabyBindScreen> {
     setState(() => _busy = true);
     var shouldPop = false;
     try {
-      final api = ref.read(authorizedApiClientProvider);
       final d = _birth.value;
       final midnight = DateTime(d.year, d.month, d.day);
+      final birthdayUnix = midnight.millisecondsSinceEpoch ~/ 1000;
       final sexCode = switch (_sex) {
         BabySex.female => 0,
         BabySex.male => 1,
         BabySex.unknown => 0,
       };
-      final data = await api.postJsonEnvelope(
-        '/device/app/api/user/auto_save',
-        {
-          'birthday': midnight.millisecondsSinceEpoch ~/ 1000,
-          'sex': sexCode,
-          'babyName': _nicknameCtrl.text.trim(),
-        },
-      );
-      final dn = readGatewayStr(data ?? const {}, 'deviceNo', 'device_no');
-      if (dn == null || dn.isEmpty) {
-        ref.showApiToastError('创建成功但未返回宝宝信息');
-        return;
-      }
-      final synced =
-          await ensureAccessTokenHasDeviceNoFromWidget(ref, localDeviceNo: dn);
-      if (!synced) {
-        if (mounted) {
-          ref.showApiToastError('会话刷新失败，请重新登录后再试');
+      final babyName = _nicknameCtrl.text.trim();
+      // 已有焦点宝宝：走多宝宝 create；无宝宝：保留旧 auto_save「无→一」路径。
+      final existingDn =
+          ref.read(deviceNoNotifierProvider).asData?.value?.trim() ?? '';
+      if (existingDn.isNotEmpty) {
+        await createBabyAndSync(
+          ref,
+          babyName: babyName,
+          birthdayUnixSec: birthdayUnix,
+          sex: sexCode,
+        );
+      } else {
+        final api = ref.read(authorizedApiClientProvider);
+        final data = await api.postJsonEnvelope(
+          '/device/app/api/user/auto_save',
+          {
+            'birthday': birthdayUnix,
+            'sex': sexCode,
+            'babyName': babyName,
+          },
+        );
+        final dn = readGatewayStr(data ?? const {}, 'deviceNo', 'device_no');
+        if (dn == null || dn.isEmpty) {
+          ref.showApiToastError('创建成功但未返回宝宝信息');
+          return;
         }
-        return;
+        final synced =
+            await ensureAccessTokenHasDeviceNoFromWidget(ref, localDeviceNo: dn);
+        if (!synced) {
+          if (mounted) {
+            ref.showApiToastError('会话刷新失败，请重新登录后再试');
+          }
+          return;
+        }
+        await ref.read(deviceNoNotifierProvider.notifier).setLocal(dn);
+        ref.invalidate(settingsBabyProvider);
+        ref.invalidate(userBabiesProvider);
+        _scheduleHistoryBootstrapAfterBind();
+        unawaited(
+          ref
+              .read(feedRepositoryProvider)
+              .reconnectHistoryWebSocket(resetStrike: true),
+        );
       }
-      await ref.read(deviceNoNotifierProvider.notifier).setLocal(dn);
       shouldPop = true;
-      ref.invalidate(settingsBabyProvider);
-      _scheduleHistoryBootstrapAfterBind();
-      unawaited(
-        ref
-            .read(feedRepositoryProvider)
-            .reconnectHistoryWebSocket(resetStrike: true),
-      );
     } on ApiBusinessException catch (e) {
+      ref.showApiToastError(e.message);
+    } on StateError catch (e) {
       ref.showApiToastError(e.message);
     } finally {
       if (mounted && shouldPop) GoRouter.of(context).go('/home');
