@@ -15,6 +15,9 @@ const kEdgeDockOccupancyUcgSquareId = 'ucg-square';
 /// 预测竖屏桌面小组件入口球占位 id（sticky）。
 const kEdgeDockOccupancyHomeWidgetId = 'prediction-home-widget';
 
+/// 主壳幼儿娱乐入口球占位 id（sticky）。
+const kEdgeDockOccupancyBabyPlayId = 'baby-play';
+
 /// 首页 tip 球占位 id（非 sticky）。
 const kEdgeDockOccupancyTipId = 'home-tip';
 

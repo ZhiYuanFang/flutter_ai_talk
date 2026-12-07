@@ -195,6 +195,91 @@ abstract final class ClientUsageEvents {
     '点击喂养预测卡（补记）',
   );
 
+  // —— 幼儿娱乐管理漏斗 ——
+  static const babyPlayDockTap = ClientUsageEvent(
+    'baby_play_dock_tap',
+    '点击幼儿娱乐入口球',
+  );
+  static const babyPlayManageShow = ClientUsageEvent(
+    'page_baby_play_manage_show',
+    '展示幼儿娱乐管理页',
+  );
+  static const babyPlayModeSequential = ClientUsageEvent(
+    'baby_play_mode_sequential',
+    '切换为顺序循环',
+  );
+  static const babyPlayModeShuffle = ClientUsageEvent(
+    'baby_play_mode_shuffle',
+    '切换为随机播放',
+  );
+  static const babyPlayAutoNextOn = ClientUsageEvent(
+    'baby_play_auto_next_on',
+    '开启播完自动下一首',
+  );
+  static const babyPlayAutoNextOff = ClientUsageEvent(
+    'baby_play_auto_next_off',
+    '关闭播完自动下一首',
+  );
+  static const babyPlayColorPickerOpen = ClientUsageEvent(
+    'baby_play_color_picker_open',
+    '打开娱乐界面取色',
+  );
+  static const babyPlayImportOk = ClientUsageEvent(
+    'baby_play_import_ok',
+    '导入音频成功',
+  );
+  static const babyPlayRecordStart = ClientUsageEvent(
+    'baby_play_record_start',
+    '开始录音',
+  );
+  static const babyPlayRecordSaveOk = ClientUsageEvent(
+    'baby_play_record_save_ok',
+    '录音保存成功',
+  );
+  static const babyPlayEnterPlayTap = ClientUsageEvent(
+    'baby_play_enter_play_tap',
+    '点击进入娱乐界面',
+  );
+
+  static ClientUsageEvent babyPlayBuiltinEnable(String title) =>
+      ClientUsageEvent(
+        'baby_play_builtin_enable',
+        '启用内置曲（${_sanitizeDescPart(title)}）',
+      );
+
+  static ClientUsageEvent babyPlayBuiltinDisable(String title) =>
+      ClientUsageEvent(
+        'baby_play_builtin_disable',
+        '禁用内置曲（${_sanitizeDescPart(title)}）',
+      );
+
+  static ClientUsageEvent babyPlayCustomEnable(String title) =>
+      ClientUsageEvent(
+        'baby_play_custom_enable',
+        '启用自定义曲（${_sanitizeDescPart(title)}）',
+      );
+
+  static ClientUsageEvent babyPlayCustomDisable(String title) =>
+      ClientUsageEvent(
+        'baby_play_custom_disable',
+        '禁用自定义曲（${_sanitizeDescPart(title)}）',
+      );
+
+  static ClientUsageEvent babyPlayPreviewStart(String title) => ClientUsageEvent(
+        'baby_play_preview_start',
+        '试听开始（${_sanitizeDescPart(title)}）',
+      );
+
+  static ClientUsageEvent babyPlayRenameOk(String title) => ClientUsageEvent(
+        'baby_play_rename_ok',
+        '重命名成功（${_sanitizeDescPart(title)}）',
+      );
+
+  static ClientUsageEvent babyPlayDeleteOk(String title) => ClientUsageEvent(
+        'baby_play_delete_ok',
+        '删除自定义曲成功（${_sanitizeDescPart(title)}）',
+      );
+
   /// 去掉 description 中的非法 `|`，避免污染服务端时间线分隔。
   static String _sanitizeDescPart(String raw) {
     final t = raw.trim().replaceAll('|', '/');

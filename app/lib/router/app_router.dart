@@ -29,6 +29,8 @@ import '../ui/xiaozhi_speaker_guide_video_screen.dart';
 import '../ui/splash_screen.dart';
 import '../ui/trends_screen.dart';
 import '../ui/home_widget_showcase_screen.dart';
+import '../baby_play/ui/baby_play_manage_screen.dart';
+import '../baby_play/ui/baby_play_play_screen.dart';
 
 /// 必须使用 [ref.read]，不能用 [ref.watch]：会话 [notifyListeners] 会触发重建，
 /// 若此处 watch 会在 Splash 等异步流程中途销毁整个路由树，导致白屏与
@@ -82,7 +84,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           loc == '/trends' ||
           loc == '/pangbao' ||
           loc == '/settings' ||
-          loc == '/widgets/showcase';
+          loc == '/widgets/showcase' ||
+          loc == '/baby-play' ||
+          loc == '/baby-play/play';
       if (guestAllowed) {
         if (session.isLoggedIn && (loggingIn || registering)) {
           return AppEnv.postLoginRoute;
@@ -143,6 +147,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/widgets/showcase',
         builder: (context, state) => const HomeWidgetShowcaseScreen(),
+      ),
+      GoRoute(
+        path: '/baby-play',
+        builder: (context, state) => const BabyPlayManageScreen(),
+      ),
+      GoRoute(
+        path: '/baby-play/play',
+        builder: (context, state) => const BabyPlayPlayScreen(),
       ),
       GoRoute(
         path: '/settings',

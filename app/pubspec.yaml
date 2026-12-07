@@ -1,7 +1,7 @@
 name: pangbao_app
 description: 胖宝 App - 宝宝信息记录与节奏预测
 publish_to: "none"
-version: 2.2.3+25
+version: 2.2.4+26
 
 fluwx:
   app_id: 'wxe713de83c921f341'
@@ -72,6 +72,10 @@ dependencies:
   # 宝宝全家共享：出示二维码 + 相机/相册识码
   qr_flutter: 4.1.0
   mobile_scanner: 6.0.2
+  file_picker: ^8.1.7
+  path: ^1.9.0
+  flutter_volume_controller: ^2.0.2
+  flutter_slidable: ^3.1.2
 
 dev_dependencies:
   flutter_test:
@@ -97,3 +101,4 @@ flutter:
   assets:
     - assets/images/
     - assets/audio/
+    - assets/mp3/

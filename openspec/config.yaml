@@ -6,6 +6,7 @@ context: |
   行为真相：openspec/specs/<domain>/spec.md（十八域）。
   OpenSpec 制品须简体中文；每条 ### Requirement 正文须含英文 SHALL 或 MUST。
   归档：合并 delta（或 skip-specs）后删除 change 目录；默认不保留 changes/archive/。
+  Apply 阶段禁止全量 release 打包（flutter build apk/appbundle --release 等）；原生变更仅更新 ProGuard 并做 dart analyze；release 验证由合并前 / CI 门禁负责（见 platform-release）。
 
 review:
   required_checks:
@@ -14,10 +15,16 @@ review:
     - >-
       是否未再依赖已删除的 openspec/specs/v*.md 巨石基线。
     - >-
-      Android 原生改动（app/android/**）：是否 flutter build apk --release 通过，proguard-rules.pro 已按需更新（见 platform-release）。
+      Android 原生改动（app/android/**）：合并前 / PR 是否具备 release 验证与按需更新的 proguard-rules.pro（见 platform-release）；勿要求 apply 会话当场跑通 release 打包。
 
 rules:
   tasks:
-    - 涉及 app/android/** 或原生 SDK 时，tasks 须含 release 构建与 proguard-rules.pro 更新项（见 platform-release）。
+    - >-
+      涉及 app/android/** 或原生 SDK 时，tasks 可含「更新 proguard-rules.pro」与「合并前 release 验证」备注；
+      MUST NOT 将「apply 阶段必须跑通 flutter build apk --release」写成阻塞任务（见 platform-release；打包耗时长易卡住进度）。
+  apply:
+    - >-
+      Apply MUST NOT 自动执行 flutter build apk --release、flutter build appbundle --release 或同等全量 release 打包；
+      默认用 dart analyze（或定向 analyze）；release 构建留给人工 / CI / 合并前门禁。
   proposal:
     - 编写前 MUST 阅读 openspec/project.md，并用 openspec list --specs 对照已有域。

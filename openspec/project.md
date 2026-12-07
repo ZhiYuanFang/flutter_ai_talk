@@ -59,5 +59,5 @@
 - 行为变更是否落到某域 `### Requirement` / `#### Scenario`，禁止规格悬空。
 - 是否误用已删除的 `v*.md` 巨石或 `sync_specs_to_version.py`。
 - 归档是否合并（或 skip-specs）并删除 change，而非堆 `changes/archive/`。
-- Android 原生改动是否 release 构建与 ProGuard 已按 `platform-release` 处理。
+- Android 原生改动：ProGuard 是否已按 `platform-release` 更新；release 构建是否在**合并前 / CI**验证（apply 阶段禁止自动全量 release 打包）。
 - 日志 / WS / 主题 / 思考窗等是否违反对应域规格。

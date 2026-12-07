@@ -673,3 +673,56 @@ Functions that accept `dynamic ref` MUST NOT call AsyncValue-only members such a
 
 - **WHEN** 辅助函数以 `dynamic ref` 读取 AsyncValue provider
 - **THEN** 代码 MUST 在调用 `.asData` / `.value` 前完成静态类型收窄
+
+### Requirement: Baby entertainment manage funnel MUST use stable client-usage featureIds
+
+The client SHALL register stable baby-play manage-funnel `featureId` values in the client-usage dictionary and emit them with Chinese `description` values that MUST NOT contain `|`. All emissions MUST follow existing client-usage auth, silent-failure, and non-blocking rules.
+
+幼儿娱乐管理漏斗 MUST 登记稳定 featureId 并上报；中文 description MUST NOT 含 `|`；上报 MUST 遵循既有 client-usage 鉴权与静默失败规则。
+
+#### Scenario: Dictionary covers manage funnel
+
+- **WHEN** 实现本变更的 usage 挂钩
+- **THEN** `ClientUsageEvents`（或等价字典）MUST 含：`baby_play_dock_tap`、`page_baby_play_manage_show`、`baby_play_mode_sequential`、`baby_play_mode_shuffle`、`baby_play_auto_next_on`、`baby_play_auto_next_off`、`baby_play_color_picker_open`、`baby_play_import_ok`、`baby_play_record_start`、`baby_play_record_save_ok`、`baby_play_builtin_enable`、`baby_play_builtin_disable`、`baby_play_preview_start`、`baby_play_rename_ok`、`baby_play_delete_ok`、`baby_play_enter_play_tap`（或文档等价名）
+
+#### Scenario: Silent and non-blocking
+
+- **WHEN** 任一条本变更 usage 上报失败
+- **THEN** 客户端 MUST NOT Toast 且 MUST NOT 回滚已成功的业务 UI
+
+### Requirement: Baby entertainment manage actions MUST report on tap or success as specified
+
+Dock tap, manage page show, mode and auto-next toggles, color-picker open, record start, builtin enable/disable, preview start, and enter-play MUST emit fire-and-forget on the user action. Import, record-save, rename, and delete MUST emit only after the local operation succeeds. Cancelled pickers and failed ops MUST NOT emit success events.
+
+入口与切换类 MUST 动作即报；导入/录音保存/重命名/删除 MUST 成功后报；取消或失败 MUST NOT 冒充成功事件。
+
+#### Scenario: Dock tap reports
+
+- **WHEN** 已登录用户 interactive 点按幼儿娱乐 EdgeDock
+- **THEN** 客户端 MUST 异步上报 `baby_play_dock_tap`（或等价）
+
+#### Scenario: Manage page show reports
+
+- **WHEN** 已登录用户打开幼儿娱乐管理页且页面变为可见
+- **THEN** 客户端 MUST 上报 `page_baby_play_manage_show`（或等价）
+
+#### Scenario: Enter play tap reports
+
+- **WHEN** 已登录用户点击管理页「进入娱乐界面」
+- **THEN** 客户端 MUST 异步上报 `baby_play_enter_play_tap`（或等价）且 MUST NOT 等待上报完成再导航
+
+#### Scenario: Success-only for import rename delete record-save
+
+- **WHEN** 用户取消文件选择、录音未保存成功、或重命名/删除失败
+- **THEN** 客户端 MUST NOT 上报对应的 `*_ok` / `record_save_ok` 成功事件
+
+### Requirement: Entertainment play-screen gestures MUST NOT emit baby-play manage featureIds
+
+Press, release, follow-finger ball motion, and double-back exit on the entertainment fullscreen play screen MUST NOT emit the baby-play manage-funnel featureIds listed for this change.
+
+娱乐全屏触控与双返回 MUST NOT 上报本变更管理漏斗 featureId。
+
+#### Scenario: Play-screen gestures excluded
+
+- **WHEN** 用户仅在娱乐全屏页触控播停或双返回
+- **THEN** 客户端 MUST NOT 上报本变更所列 baby_play manage featureId

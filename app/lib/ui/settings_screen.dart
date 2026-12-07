@@ -175,8 +175,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       : Text('加载失败：$e'),
                 ),
               if (loggedIn) ...[
-                const SizedBox(height: 12),
-                const MultiBabySwitcherPanel(),
+                // const SizedBox(height: 12),
+                // const MultiBabySwitcherPanel(),
                 const SizedBox(height: 12),
                 _buildGlassTile(
                   context,

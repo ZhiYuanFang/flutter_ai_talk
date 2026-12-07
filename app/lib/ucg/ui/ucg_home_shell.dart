@@ -37,6 +37,7 @@ import '../../ui/home_screen.dart';
 import '../../ui/home_satisfaction_survey.dart';
 import '../../ui/home_shell_dialog_bootstrap.dart';
 import '../../ui/prediction_card_fly_landing.dart';
+import '../../baby_play/ui/baby_play_edge_dock.dart';
 import '../../ui/prediction_home_widget_edge_dock.dart';
 import '../../ui/smart_prediction_screen.dart';
 import '../../ui/widgets/feature_lock_overlay.dart';
@@ -516,6 +517,8 @@ class _UcgHomeShellState extends ConsumerState<UcgHomeShell>
         deviceNo.isNotEmpty &&
         _pageIndex == HomePagerPage.prediction &&
         !ucgLocked;
+    final showBabyPlayDock =
+        BabyPlayEdgeDock.isPlatformSupported && isPortrait;
 
     return PopScope(
       canPop: navigatorCanPop || !_isAndroid,
@@ -598,6 +601,17 @@ class _UcgHomeShellState extends ConsumerState<UcgHomeShell>
           if (showHomeWidgetDock)
             Positioned.fill(
               child: PredictionHomeWidgetEdgeDock(
+                bottomReserve: voiceBottom,
+                onPointerOccupied: (occupied) {
+                  ref.read(homePagerScrollBlockedProvider.notifier).state =
+                      occupied;
+                },
+              ),
+            ),
+          // 幼儿娱乐中心入口球（全壳竖屏，非 Web）
+          if (showBabyPlayDock)
+            Positioned.fill(
+              child: BabyPlayEdgeDock(
                 bottomReserve: voiceBottom,
                 onPointerOccupied: (occupied) {
                   ref.read(homePagerScrollBlockedProvider.notifier).state =
