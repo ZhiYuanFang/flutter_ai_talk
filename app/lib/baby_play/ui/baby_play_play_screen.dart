@@ -23,7 +23,7 @@ import 'baby_play_wave_bars.dart';
 
 enum _PlayPhase { idle, loading, playing, pausedReady }
 
-/// 幼儿娱乐全屏页：色块 + 跟手球 + 松手播停 + 圆钮/波形。
+/// 幼儿娱乐全屏页：色块 + 跟手球 + 空白开播/圆钮停 + 波形。
 class BabyPlayPlayScreen extends ConsumerStatefulWidget {
   const BabyPlayPlayScreen({super.key});
 
@@ -262,7 +262,29 @@ class _BabyPlayPlayScreenState extends ConsumerState<BabyPlayPlayScreen>
     }
   }
 
-  Future<void> _onFingerUp() async {
+  /// 空白区点按：仅非 playing 时开播；playing 时不碰播控。
+  Future<void> _onBlankTap() async {
+    if (_busy || _phase == _PlayPhase.loading) return;
+    if (_phase == _PlayPhase.playing) return;
+    await _startOrResume();
+  }
+
+  /// 圆钮抬起：playing 停至下一首暂停；否则开播（停止唯一入口）。
+  Future<void> _onOrbToggle() async {
+    if (_busy || _phase == _PlayPhase.loading) return;
+    if (_phase == _PlayPhase.playing) {
+      _busy = true;
+      try {
+        await _stopToNextPaused();
+      } finally {
+        _busy = false;
+      }
+      return;
+    }
+    await _startOrResume();
+  }
+
+  Future<void> _startOrResume() async {
     if (_busy || _phase == _PlayPhase.loading) return;
     _busy = true;
     try {
@@ -275,14 +297,13 @@ class _BabyPlayPlayScreenState extends ConsumerState<BabyPlayPlayScreen>
       }
 
       switch (_phase) {
-        case _PlayPhase.playing:
-          await _stopToNextPaused();
         case _PlayPhase.pausedReady:
           await _resumePaused();
         case _PlayPhase.idle:
           final first = BabyPlayLibrary.pickFirstRandom(enabled);
           if (first == null) return;
           await _loadAndPlay(first);
+        case _PlayPhase.playing:
         case _PlayPhase.loading:
           break;
       }
@@ -330,9 +351,7 @@ class _BabyPlayPlayScreenState extends ConsumerState<BabyPlayPlayScreen>
     });
     final bg = prefs?.bgColor ?? kBabyPlayDefaultBgColor;
     final onBg = babyPlayReadableOn(bg);
-    final fingerDown = _finger != null;
     final waveActive = _phase == _PlayPhase.playing;
-    final chromeOpacity = fingerDown ? 0.0 : 1.0;
 
     return PopScope(
       canPop: false,
@@ -358,7 +377,7 @@ class _BabyPlayPlayScreenState extends ConsumerState<BabyPlayPlayScreen>
               onPointerUp: (e) {
                 _onUserActivity();
                 setState(() => _finger = null);
-                unawaited(_onFingerUp());
+                unawaited(_onBlankTap());
               },
               onPointerCancel: (_) {
                 _onUserActivity();
@@ -388,36 +407,32 @@ class _BabyPlayPlayScreenState extends ConsumerState<BabyPlayPlayScreen>
             SafeArea(
               child: Column(
                 children: [
-                  AnimatedOpacity(
-                    duration: const Duration(milliseconds: 180),
-                    opacity: chromeOpacity,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          IconButton(
-                            tooltip: '返回',
-                            onPressed: _onBack,
-                            icon: Icon(Icons.arrow_back_rounded, color: onBg),
-                          ),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 12),
-                              child: Text(
-                                _pinGuidance,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.25,
-                                  color: onBg.withValues(alpha: 0.72),
-                                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        IconButton(
+                          tooltip: '返回',
+                          onPressed: _onBack,
+                          icon: Icon(Icons.arrow_back_rounded, color: onBg),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(
+                              _pinGuidance,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.25,
+                                color: onBg.withValues(alpha: 0.72),
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   Expanded(
@@ -425,103 +440,92 @@ class _BabyPlayPlayScreenState extends ConsumerState<BabyPlayPlayScreen>
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         IgnorePointer(
-                          child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 180),
-                            opacity: chromeOpacity,
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
-                              child: ValueListenableBuilder<double>(
-                                valueListenable: BabyPlaySystemVolumeSession
-                                    .instance.volume,
-                                builder: (context, _, __) {
-                                  final volStyle = TextStyle(
-                                    fontSize: 15,
-                                    color: onBg.withValues(alpha: 0.75),
-                                  );
-                                  final title = _phase == _PlayPhase.idle
-                                      ? '点一下开始'
-                                      : (_current?.title ?? '');
-                                  final titleStyle = TextStyle(
-                                    fontSize:
-                                        _phase == _PlayPhase.idle ? 20 : 26,
-                                    fontWeight: _phase == _PlayPhase.idle
-                                        ? FontWeight.w400
-                                        : FontWeight.w600,
-                                    color: _phase == _PlayPhase.idle
-                                        ? onBg.withValues(alpha: 0.55)
-                                        : onBg,
-                                  );
-                                  return Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      SizedBox(
-                                        height: 56,
-                                        child: Row(
-                                          children: [
-                                            Expanded(
-                                              child: BabyPlayWaveBars(
-                                                color: onBg.withValues(
-                                                  alpha: 0.55,
-                                                ),
-                                                active: waveActive,
-                                                seed: 1,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: ValueListenableBuilder<double>(
+                              valueListenable:
+                                  BabyPlaySystemVolumeSession.instance.volume,
+                              builder: (context, _, __) {
+                                final volStyle = TextStyle(
+                                  fontSize: 15,
+                                  color: onBg.withValues(alpha: 0.75),
+                                );
+                                final title = _phase == _PlayPhase.idle
+                                    ? '点一下开始'
+                                    : (_current?.title ?? '');
+                                final titleStyle = TextStyle(
+                                  fontSize: _phase == _PlayPhase.idle ? 20 : 26,
+                                  fontWeight: _phase == _PlayPhase.idle
+                                      ? FontWeight.w400
+                                      : FontWeight.w600,
+                                  color: _phase == _PlayPhase.idle
+                                      ? onBg.withValues(alpha: 0.55)
+                                      : onBg,
+                                );
+                                return Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      height: 56,
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: BabyPlayWaveBars(
+                                              color: onBg.withValues(
+                                                alpha: 0.55,
+                                              ),
+                                              active: waveActive,
+                                              seed: 1,
+                                            ),
+                                          ),
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              maxWidth: 160,
+                                            ),
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                              ),
+                                              child: Text(
+                                                title,
+                                                textAlign: TextAlign.center,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: titleStyle,
                                               ),
                                             ),
-                                            ConstrainedBox(
-                                              constraints: const BoxConstraints(
-                                                maxWidth: 160,
+                                          ),
+                                          Expanded(
+                                            child: BabyPlayWaveBars(
+                                              color: onBg.withValues(
+                                                alpha: 0.55,
                                               ),
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                ),
-                                                child: Text(
-                                                  title,
-                                                  textAlign: TextAlign.center,
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: titleStyle,
-                                                ),
-                                              ),
+                                              active: waveActive,
+                                              seed: 2,
                                             ),
-                                            Expanded(
-                                              child: BabyPlayWaveBars(
-                                                color: onBg.withValues(
-                                                  alpha: 0.55,
-                                                ),
-                                                active: waveActive,
-                                                seed: 2,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                          ),
+                                        ],
                                       ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        _volumeHudLabel(),
-                                        textAlign: TextAlign.center,
-                                        style: volStyle,
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      _volumeHudLabel(),
+                                      textAlign: TextAlign.center,
+                                      style: volStyle,
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
                         ),
                         const SizedBox(height: 28),
-                        AnimatedOpacity(
-                          duration: const Duration(milliseconds: 180),
-                          opacity: chromeOpacity,
-                          child: BabyPlayStatusOrb(
-                            phase: _orbPhase,
-                            fill: onBg,
-                            onFill: bg,
-                            onToggle: () => unawaited(_onFingerUp()),
-                          ),
+                        BabyPlayStatusOrb(
+                          phase: _orbPhase,
+                          fill: onBg,
+                          onFill: bg,
+                          onToggle: () => unawaited(_onOrbToggle()),
                         ),
                       ],
                     ),

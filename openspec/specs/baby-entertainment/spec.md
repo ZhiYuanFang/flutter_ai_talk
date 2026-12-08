@@ -124,28 +124,6 @@ The management screen MUST let the user set the entertainment background color a
 - **WHEN** 鐢ㄦ埛鎵嬫寚鎸夊湪濞变箰椤典笂
 - **THEN** 璺熸墜鐞?MUST 浠ョ浉瀵硅儗鏅彲杈ㄧ殑娣辫壊鎴栨祬鑹叉樉绀?
 
-### Requirement: 濞变箰椤垫澗鎵?MUST 鍦ㄦ挱鏀句腑鍋滄銆佸湪鏈挱鏀炬椂寮€鎾笅涓€棣?
-While a finger is down on the entertainment screen, the client MUST show a follow-finger ball under the pointer. On finger up: if audio is playing, the client MUST stop playback; if audio is not playing, the client MUST start the next track (strict next, never resume the stopped position as continue-play).
-
-鎵嬫寚鎸変笅鏃?MUST 鏄剧ず璺熸墜鐞冿紱鎶捣鏃惰嫢姝ｅ湪鎾斁鍒?MUST 鍋滄锛涜嫢鏈湪鎾斁鍒?MUST 寮€鎾笅涓€棣栵紙涓ユ牸涓嬩竴棣栵紝MUST NOT 浠庡仠鎾綅缃画鎾級銆?
-#### Scenario: 鎾斁涓澗鎵嬪仠姝?
-- **WHEN** 濞变箰椤垫鍦ㄦ挱鏀句笖鐢ㄦ埛鏉炬墜
-- **THEN** 瀹㈡埛绔?MUST 鍋滄鎾斁
-
-#### Scenario: 鍋滄挱鍚庢澗鎵嬩笅涓€棣?
-- **WHEN** 濞变箰椤靛浜庡仠鎾€侊紙宸叉湁褰撳墠鏇诧級涓旂敤鎴锋澗鎵?- **THEN** 瀹㈡埛绔?MUST 鎸夋挱鏀炬ā寮忓紑鎾笅涓€棣?- **AND** MUST NOT 浠庡仠鎾洸鐨勪腑鏂綅缃画鎾?
-
-### Requirement: 杩涘叆濞变箰椤靛悗棣栨鏉炬墜 MUST 闅忔満寮€鎾?
-After entering the entertainment screen, until a current track has been chosen, the first finger-up that starts playback MUST pick a random enabled track, regardless of the configured play mode. That track becomes the current track; subsequent next-track advances MUST follow the configured play mode (sequential continues from that track鈥檚 position).
-
-杩涘叆濞变箰椤靛悗鍦ㄥ皻鏈€夊畾褰撳墠鏇蹭箣鍓嶏紝绗竴娆＄敤浜庡紑鎾殑鏉炬墜 MUST 闅忔満鎸戦€変竴棣栧惎鐢ㄦ洸锛堟棤瑙嗗綋鍓嶆挱鏀炬ā寮忥級锛涜鏇叉垚涓哄綋鍓嶆洸鍚庯紝鍚庣画涓嬩竴棣?MUST 閬靛惊宸查厤缃挱鏀炬ā寮忥紙椤哄簭妯″紡浠庡叾浣嶇疆缁х画锛夈€?
-#### Scenario: 棣栨鏉炬墜闅忔満
-
-- **WHEN** 鐢ㄦ埛鍒氳繘鍏ュū涔愰〉涓斿皻鏈湁褰撳墠鏇诧紝骞堕娆℃澗鎵嬭Е鍙戝紑鎾?- **THEN** 瀹㈡埛绔?MUST 浠庡惎鐢ㄦ洸涓殢鏈洪€夋嫨涓€棣栧苟寮€濮嬫挱鏀?
-#### Scenario: 棣栨涔嬪悗椤哄簭缁х画
-
-- **WHEN** 棣栨闅忔満寮€鎾悗鎾斁妯″紡涓洪『搴忓惊鐜紝鐢ㄦ埛鍋滄挱鍐嶆澗鎵?- **THEN** 涓嬩竴棣?MUST 涓烘洸搴撻『搴忎腑璇ラ殢鏈烘洸涔嬪悗鐨勪笅涓€棣栧惎鐢ㄦ洸锛堝惈鍥炵粫锛?
-
 ### Requirement: 濞变箰椤甸€€鍑?MUST 浠呴€氳繃鏃堕棿绐楀唴杩炵画涓ゆ绯荤粺杩斿洖
 
 While the entertainment screen is active, the client MUST intercept system back (including Android back and iOS/system back gesture routed as pop) so the first back only shows a short hint and does not pop; a second back within a short documented time window (about 2 seconds) MUST pop the screen. The entertainment screen MUST NOT expose a conventional always-visible back button as the primary exit.
@@ -185,84 +163,153 @@ Entertainment library metadata, preferences, imported files, and recordings MUST
 
 - **WHEN** 璁惧鏃犵綉缁?- **THEN** 鐢ㄦ埛浠?MUST 鑳芥墦寮€绠＄悊椤点€佽繘鍏ュū涔愰〉骞舵挱鏀惧凡鏈夊惎鐢ㄦ洸
 
+### Requirement: 娱乐页 MUST 常显平台分流的屏幕固定或引导式访问文案
+
+While the entertainment screen is visible, the client MUST show guidance text that differs by platform: Android MUST guide enabling app/screen pinning; iOS MUST guide Guided Access（引导式访问）. The text MUST be readable against the entertainment background and MUST NOT itself perform pinning. The guidance MUST remain visible while a finger is down on the play area.
+
+娱乐页可见时 MUST 常显平台分流引导：Android MUST 引导屏幕/应用固定；iOS MUST 引导「引导式访问」；文案 MUST 可读且 MUST NOT 代替系统完成固定；手指贴屏期间 MUST 仍保持可见。
+
+#### Scenario: Android 引导固定
+
+- **WHEN** 用户在 Android 娱乐页
+- **THEN** 顶栏区域 MUST 展示与屏幕固定相关的引导文案
+
+#### Scenario: iOS 引导引导式访问
+
+- **WHEN** 用户在 iOS 娱乐页
+- **THEN** 顶栏区域 MUST 展示与「引导式访问」相关的引导文案
+
+#### Scenario: 贴屏时引导仍可见
+
+- **WHEN** 用户手指按在娱乐页上
+- **THEN** 平台分流引导文案 MUST 仍可见
+
+
+### Requirement: 娱乐页 MUST 提供立体状态圆钮且抬起播停
+
+The status orb MUST show play/pause/loading glyphs, heartbeat when not playing/loading, sit above the blank layer, scale on press, and on pointer up (not loading/busy) stop-to-next-paused when playing or start/resume otherwise. The orb MUST be the sole chrome control that stops audible playback.
+
+立体圆钮 MUST 反映相位并心跳（非播非载）；叠在空白层上；按住放大；抬起时 playing MUST 停至下一首暂停，否则 MUST 开播；MUST 为停止出声的唯一娱乐页控件入口。
+
+#### Scenario: 无播出声时心跳
+
+- **WHEN** 娱乐页处于 idle 或暂停就绪（未出声播放）
+- **THEN** 状态圆钮 MUST 呈现循环心跳缩放动画
+
+#### Scenario: 按住放大
+
+- **WHEN** 用户按住状态圆钮
+- **THEN** 圆钮 MUST 放大且心跳 MUST 暂停
+
+#### Scenario: 抬起触发同一播停
+
+- **WHEN** 用户在非 loading/busy 时从状态圆钮抬起手指
+- **THEN** 若正在播放，客户端 MUST 停播并进入下一首暂停就绪
+- **AND** 若 idle 或暂停就绪，客户端 MUST 开播（与空白区开播语义一致）
+- **AND** MUST NOT 另开与上述不同的切曲逻辑
+
+#### Scenario: 播放中显示暂停图案
+
+- **WHEN** 娱乐页正在出声播放
+- **THEN** 圆钮 MUST 显示表示播放中的图案（例如暂停符）且 MUST NOT 使用「播放中」作为主状态文案
+
+
+### Requirement: 曲名两侧 MUST 等宽装饰波形且仅播放时动画
+
+Flanking the title (and related center info), the client MUST show left and right decorative waveform regions that equally split the remaining horizontal width (equal flex / equal visual length). Waveforms MAY be synthetic (not true audio FFT). They MUST animate only while audibly playing and MUST remain visually static otherwise. They MUST NOT intercept the full-screen play/stop gestures.
+
+曲名中栏两侧 MUST 以等分剩余宽展示等长装饰波形；可为假波形；MUST 仅在出声播放时动画，否则静止；MUST NOT 拦截全屏播停手势。
+
+#### Scenario: 左右等分等长
+
+- **WHEN** 娱乐页展示曲名信息行
+- **THEN** 左右波形区域 MUST 等分中栏以外的剩余水平宽度且两侧可视长度相等
+
+#### Scenario: 仅播放时波形动画
+
+- **WHEN** 娱乐页正在出声播放
+- **THEN** 两侧波形 MUST 呈现动画
+
+#### Scenario: 非播放时波形静止
+
+- **WHEN** 娱乐页处于 idle、加载中或暂停就绪（未出声播放）
+- **THEN** 两侧波形 MUST 静止（MUST NOT 持续抖动动画）
+
+### Requirement: 娱乐页 MUST 以非对称点击播控
+
+Blank-area taps MUST start/resume when idle or paused-ready and MUST NOT stop or advance while playing. Only the status orb MUST stop (stop-to-next-paused). First start with no track MUST pick a random enabled track. Follow-finger ball MUST NOT alone decide play/stop.
+
+空白区点按：非播放 MUST 开播；playing MUST NOT 因空白触控停切曲。停播至下一首暂停就绪 MUST 仅由圆钮触发；无轨首次开播 MUST 随机；跟手球 MUST NOT 单独决定播停。
+
+#### Scenario: 空白开播
+
+- **WHEN** 娱乐页处于 idle 或暂停就绪且用户在空白区完成一次点按（非圆钮）
+- **THEN** 客户端 MUST 开始播放（idle 则随机选启用曲；暂停就绪则开播已准备曲）
+
+#### Scenario: 播放中空白不误停
+
+- **WHEN** 娱乐页正在出声播放且用户在空白区按下或抬起手指
+- **THEN** 客户端 MUST NOT 因此停止播放或切换曲目
+
+#### Scenario: 仅圆钮停止
+
+- **WHEN** 娱乐页正在出声播放曲 A 且用户激活状态圆钮
+- **THEN** 客户端 MUST 停止 A
+- **AND** MUST 按播放模式选定下一首 B、预加载并进入 B 的暂停就绪态
+
+### Requirement: 手指按下时播放信息与顶栏 MUST 保持可见
+
+While a finger is down on the entertainment screen (including presses that show a follow-finger ball), the title/volume/waveform cluster, the status orb, and the top chrome (back control and pinning/Guided Access guidance) MUST remain visible at normal opacity. The client MUST NOT fade them out solely because a finger is down.
+
+手指按下期间，曲名/音量/波形、状态圆钮与顶栏 MUST 保持正常可见；MUST NOT 仅因手指按下而淡出。
+
+#### Scenario: 贴屏不藏 UI
+
+- **WHEN** 用户手指按在娱乐页空白上且顶栏与信息区原本可见
+- **THEN** 顶栏、曲名行（含波形）、状态圆钮 MUST 仍保持可见
+
 ### Requirement: 娱乐页 MUST 展示曲名与播放状态且不含进度
 
-While a track is associated with the entertainment session (playing, loading, or paused-ready), the client MUST show that track’s title and a status among at least: playing, loading, paused. The client MUST NOT show playback progress (bar or elapsed/remaining time). Title and status colors MUST remain readable against the entertainment background.
+While a track is associated with the session, the client MUST show its title. Phase MUST be shown primarily via status-orb glyphs, not a standalone playing/paused text line. MUST NOT show progress bar or elapsed time. Colors MUST stay readable on the entertainment background.
 
-娱乐会话已关联曲目时（播放中 / 加载中 / 已暂停），客户端 MUST 展示该曲标题与状态（至少含播放中、加载中、已暂停）；MUST NOT 展示进度条或已播/剩余时长；文案颜色 MUST 相对娱乐背景可读。
+已关联曲目时 MUST 展示曲名；相位 MUST 主要由状态圆钮图案表达；MUST NOT 以独立「播放中/已暂停」文案为主状态；MUST NOT 展示进度。
 
 #### Scenario: 播放中显示
 
 - **WHEN** 娱乐页正在播放某一曲
-- **THEN** 客户端 MUST 显示该曲标题与「播放中」（或等价文案）
+- **THEN** 客户端 MUST 显示该曲标题
+- **AND** 状态圆钮 MUST 呈现播放中图案
 - **AND** MUST NOT 显示进度条或时间进度
 
 #### Scenario: 加载中显示
 
 - **WHEN** 娱乐页正在为某一曲加载音源
-- **THEN** 客户端 MUST 显示该曲标题与「加载中」（或等价文案）
+- **THEN** 客户端 MUST 显示该曲标题
+- **AND** 状态圆钮 MUST 呈现加载中反馈
 
 #### Scenario: 暂停就绪显示
 
 - **WHEN** 娱乐页已预加载下一首并处于暂停态
-- **THEN** 客户端 MUST 显示该下一首标题与「已暂停」（或等价文案）
+- **THEN** 客户端 MUST 显示该下一首标题
+- **AND** 状态圆钮 MUST 呈现暂停/待播图案
 
 ### Requirement: 娱乐页空闲无轨时 MUST 显示一行弱提示
 
-When the entertainment screen has no current track yet, the client MUST show a single subdued hint line inviting the user to tap/release to start. The hint MUST NOT be a primary chrome control or back affordance.
+When the entertainment screen has no current track yet, the client MUST show a single subdued hint line inviting the user to tap to start. The hint MUST NOT be a primary chrome control or back affordance.
 
-尚无当前曲时，客户端 MUST 显示一行弱提示引导松手开始；MUST NOT 将该提示做成主返回或常显退出控件。
+尚无当前曲时，客户端 MUST 显示一行弱提示引导点按开始；MUST NOT 将该提示做成主返回或常显退出控件。
 
 #### Scenario: 首屏弱提示
 
 - **WHEN** 用户刚进入娱乐页且尚未选定当前曲
 - **THEN** 客户端 MUST 显示一行弱提示（例如「点一下开始」或等价）
 
-### Requirement: 手指按下时播放信息 MUST 淡出
-
-While a finger is down on the entertainment screen, the title/status (or idle hint) overlay MUST fade out or become effectively non-visible; when the finger is up, the overlay MUST return to normal visibility when there is content to show.
-
-手指按下期间，曲名/状态（或空闲弱提示）MUST 淡出或不可见；手指抬起后若有内容 MUST 恢复可见。
-
-#### Scenario: 按下淡出
-
-- **WHEN** 用户手指按在娱乐页上且信息区原本可见
-- **THEN** 信息区 MUST 淡出或不可见
-
-#### Scenario: 抬起恢复
-
-- **WHEN** 用户松手且存在应展示的标题/状态或空闲提示
-- **THEN** 信息区 MUST 恢复可见
-
-### Requirement: 娱乐页松手 MUST 停播后预加载下一首并暂停就绪
-
-While a finger is down, the client MUST show a follow-finger ball. On finger up: if audio is playing, the client MUST stop output, resolve the next enabled track per play mode, preload it, enter paused-ready on that next track, and show it as paused (MUST NOT remain on the just-stopped track). If already paused-ready, the client MUST start playing that prepared track (MUST NOT resume a mid-track position of a previously stopped song). First finger-up with no current track MUST pick a random enabled track, load it, and play it.
-
-手指按下 MUST 显示跟手球。松手时：若正在播放则 MUST 停止，按模式解析下一首并预加载后进入该曲暂停就绪（MUST NOT 停在刚停播那首）；若已暂停就绪则 MUST 开播该曲。无当前曲的首次松手 MUST 随机选曲、加载并直接播放。
-
-#### Scenario: 播放中松手进入下一首暂停
-
-- **WHEN** 娱乐页正在播放曲 A 且用户松手
-- **THEN** 客户端 MUST 停止 A 的播放
-- **AND** MUST 按播放模式选定下一首 B、预加载 B，并进入 B 的暂停就绪态
-- **AND** 展示 MUST 反映 B 与已暂停（加载过程中可为加载中）
-
-#### Scenario: 暂停就绪后再松手开播
-
-- **WHEN** 娱乐页已对曲 B 处于暂停就绪且用户松手
-- **THEN** 客户端 MUST 开始播放 B
-- **AND** MUST NOT 从已停播曲的中断位置续播
-
-#### Scenario: 首次无轨松手随机开播
-
-- **WHEN** 用户刚进入娱乐页且尚未有当前曲，并首次松手
-- **THEN** 客户端 MUST 从启用曲中随机选择一首，加载后开始播放
 
 ### Requirement: 自然播完时自动下一首关 MUST 进入下一首暂停就绪
 
-When auto-play-next is enabled and a track completes naturally, the client MUST load and start the next track per play mode. When disabled and a track completes naturally, the client MUST stop audible output and enter the same paused-ready next-track state as a finger-up stop.
+When auto-play-next is enabled and a track completes naturally, the client MUST load and start the next track per play mode. When disabled and a track completes naturally, the client MUST stop audible output and enter the same paused-ready next-track state as an orb-initiated stop.
 
-自动下一首开启且自然播完时，客户端 MUST 按模式加载并开始下一首；关闭时 MUST 停止出声并进入与松手停播相同的「下一首暂停就绪」态。
+自动下一首开启且自然播完时，客户端 MUST 按模式加载并开始下一首；关闭时 MUST 停止出声并进入与圆钮停播相同的「下一首暂停就绪」态。
 
 #### Scenario: 自动下一首开启
 
@@ -276,27 +323,28 @@ When auto-play-next is enabled and a track completes naturally, the client MUST 
 - **AND** MUST 预加载按模式选出的下一首并进入暂停就绪
 - **AND** MUST NOT 自动开播该下一首
 
+
 ### Requirement: 娱乐页双返回第二次 MUST 实际关闭路由
 
-While the entertainment screen is active, the client MUST intercept system back so the first back only shows a short hint and does not leave; a second back within about 2 seconds MUST actually dismiss the entertainment route even when route `canPop` is false (MUST NOT no-op via `maybePop`). The screen MUST NOT expose a conventional always-visible back button as the primary exit.
+The client MUST intercept system back with double-confirm (~2s): first hints only; second dismisses even if `canPop` is false. An always-visible back control MUST share that same window and semantics.
 
-娱乐页 MUST 拦截系统返回：第一次仅提示；约 2 秒内第二次 MUST **实际关闭**娱乐路由（`canPop: false` 时亦须成功 pop）。MUST NOT 以常显返回按钮作为主退出方式。
+系统返回 MUST 双确认（约 2s）；常显返回 MUST 共用同一时间窗与语义；第二次 MUST 实际关闭路由。
 
 #### Scenario: 第一次返回不退出
 
-- **WHEN** 用户在娱乐页第一次触发系统返回
+- **WHEN** 用户在娱乐页第一次触发系统返回或第一次点按常显返回
 - **THEN** 客户端 MUST 保留娱乐页
 - **AND** MUST 提示再按一次退出（或等价文案）
 
 #### Scenario: 时间窗内第二次返回退出
 
-- **WHEN** 用户在提示后约 2 秒内再次触发系统返回
+- **WHEN** 用户在提示后约 2 秒内再次触发系统返回或再次点按常显返回
 - **THEN** 客户端 MUST 关闭娱乐页并返回管理页（或进入前一页）
 - **AND** 用户 MUST 能观察到已离开娱乐全屏
 
 #### Scenario: 超时后需重新双确认
 
-- **WHEN** 第一次返回后超过时间窗再触发返回
+- **WHEN** 第一次返回后超过时间窗再触发系统返回或常显返回
 - **THEN** 客户端 MUST 再次仅提示且 MUST NOT 退出
 
 ### Requirement: 自定义曲 MUST 支持重命名展示标题
@@ -366,19 +414,20 @@ When recording a custom track, the client MUST use a record configuration with a
 
 ### Requirement: 娱乐页曲名与状态 MUST 全屏居中
 
-On the entertainment screen, the idle hint or current title-and-status overlay MUST be centered both horizontally and vertically in the full-screen play area (respecting safe insets as needed for readability). Finger-down fade-out behavior MUST remain. The overlay MUST remain non-interactive (`IgnorePointer` or equivalent) so it does not block follow-finger gestures.
+On the entertainment screen, the title/volume/waveform cluster and status orb MUST sit in the central play area (respecting safe insets). Finger-down MUST NOT hide these layers. The title/waveform info row MUST remain non-interactive (`IgnorePointer` or equivalent) so it does not block blank-area start taps; the status orb MUST receive presses for start/stop per its own requirement.
 
-娱乐页空闲弱提示或曲名+状态 MUST 在全屏播放区内水平与垂直居中；手指按下淡出 MUST 保留；信息层 MUST 不拦截跟手手势。
+娱乐页曲名/音量/波形与状态圆钮 MUST 位于全屏播放区中央一带；手指按下 MUST NOT 隐藏这些层；曲名波形行 MUST 不拦截空白开播手势；状态圆钮 MUST 可接收开停按压。
 
 #### Scenario: 播放信息居中
 
-- **WHEN** 娱乐页正在展示某一曲的标题与状态
-- **THEN** 该信息 MUST 出现在屏幕中央区域（非仅顶部贴边）
+- **WHEN** 娱乐页正在展示某一曲的标题
+- **THEN** 曲名行与状态圆钮 MUST 出现在屏幕中央区域（非仅顶部贴边）
 
 #### Scenario: 空闲提示居中
 
 - **WHEN** 娱乐页尚无当前曲
-- **THEN** 弱提示 MUST 全屏居中显示
+- **THEN** 弱提示与状态圆钮 MUST 位于中央区域
+
 
 ### Requirement: 管理漏斗交互 MUST 上报 client-usage 且娱乐页触控 MUST NOT 上报
 
@@ -510,9 +559,9 @@ Navigating from the manage screen into the entertainment play screen MUST stop a
 
 ### Requirement: 娱乐页 MUST 展示绝对系统音量与当前曲 Δ
 
-While the entertainment play screen is visible, the client MUST show the current system media volume as a percentage and the boost Δ of the current track (or Δ 0 when idle / builtin / no boost). The display MUST update when volume keys or the session change the system volume. Finger-down dimming MUST follow the same fade behavior as the title/status layer.
+While the entertainment play screen is visible, the client MUST show the current system media volume as a percentage and the boost Δ of the current track (or Δ 0 when idle / builtin / no boost). The display MUST update when volume keys or the session change the system volume. Finger-down MUST NOT fade this display solely because a finger is down.
 
-娱乐页可见时 MUST 展示当前系统媒体音量百分比与当前曲 Δ（无曲或 Δ=0 时如实显示）；音量键或会话变更 MUST 刷新；手指按下 MUST 与曲名层一并淡出。
+娱乐页可见时 MUST 展示当前系统媒体音量百分比与当前曲 Δ（无曲或 Δ=0 时如实显示）；音量键或会话变更 MUST 刷新；手指按下 MUST NOT 仅因此淡出该展示。
 
 #### Scenario: 播放中展示绝对 + Δ
 
@@ -528,6 +577,12 @@ While the entertainment play screen is visible, the client MUST show the current
 
 - **WHEN** 娱乐页处于 idle（尚未选曲播放）
 - **THEN** 界面 MUST 仍展示当前系统绝对音量；Δ MUST 显示为 +0% 或不显示抬升量（二者择一，但 MUST NOT 伪造非零 Δ）
+
+#### Scenario: 贴屏时音量 HUD 仍可见
+
+- **WHEN** 用户手指按在娱乐页上
+- **THEN** 绝对音量与 Δ 展示 MUST 仍可见
+
 
 ### Requirement: 自定义曲 MUST 可启用或禁用且默认启用
 
