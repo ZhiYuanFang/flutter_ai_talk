@@ -285,29 +285,29 @@ class _BabyPlayManageScreenState extends ConsumerState<BabyPlayManageScreen> {
             );
           },
         ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('娱乐界面空闲'),
-          subtitle: Text(
-            prefs.idlePolicy == BabyPlayIdlePolicy.alwaysOn
-                ? '一直常亮'
-                : '无操作 ${prefs.idlePolicy.label} 后取消常亮（不停播）',
-          ),
-          trailing: DropdownButton<BabyPlayIdlePolicy>(
-            value: prefs.idlePolicy,
-            underline: const SizedBox.shrink(),
-            onChanged: (v) {
-              if (v == null) return;
-              unawaited(
-                ref.read(babyPlayPreferencesProvider.notifier).setIdlePolicy(v),
-              );
-            },
-            items: [
-              for (final p in BabyPlayIdlePolicy.values)
-                DropdownMenuItem(value: p, child: Text(p.label)),
-            ],
-          ),
-        ),
+        // ListTile(
+        //   contentPadding: EdgeInsets.zero,
+        //   title: const Text('娱乐界面空闲'),
+        //   subtitle: Text(
+        //     prefs.idlePolicy == BabyPlayIdlePolicy.alwaysOn
+        //         ? '一直常亮'
+        //         : '无操作 ${prefs.idlePolicy.label} 后取消常亮（不停播）',
+        //   ),
+        //   trailing: DropdownButton<BabyPlayIdlePolicy>(
+        //     value: prefs.idlePolicy,
+        //     underline: const SizedBox.shrink(),
+        //     onChanged: (v) {
+        //       if (v == null) return;
+        //       unawaited(
+        //         ref.read(babyPlayPreferencesProvider.notifier).setIdlePolicy(v),
+        //       );
+        //     },
+        //     items: [
+        //       for (final p in BabyPlayIdlePolicy.values)
+        //         DropdownMenuItem(value: p, child: Text(p.label)),
+        //     ],
+        //   ),
+        // ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('娱乐界面颜色'),
@@ -364,12 +364,12 @@ class _BabyPlayManageScreenState extends ConsumerState<BabyPlayManageScreen> {
             ),
           ],
         ),
-        Text(
-          '导入支持 ${kBabyPlayImportExtensions.join(" / ")}；录音默认抬系统音量 20%',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-        ),
+        // Text(
+        //   '导入支持 ${kBabyPlayImportExtensions.join(" / ")}；录音默认抬系统音量 20%',
+        //   style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        //         color: scheme.onSurfaceVariant,
+        //       ),
+        // ),
         const SizedBox(height: 8),
         ...kBabyPlayBuiltinTracks.map((b) {
           final on = !prefs.disabledBuiltinIds.contains(b.id);
@@ -422,7 +422,7 @@ class _BabyPlayManageScreenState extends ConsumerState<BabyPlayManageScreen> {
                   backgroundColor: scheme.secondaryContainer,
                   foregroundColor: scheme.onSecondaryContainer,
                   icon: Icons.edit_outlined,
-                  label: '重命名',
+                  label: '命名',
                 ),
                 SlidableAction(
                   onPressed: (_) => unawaited(_deleteCustom(c)),
